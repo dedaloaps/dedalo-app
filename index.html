@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dedalo · Archivio riservato</title>
+<meta name="theme-color" content="#081A29">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dedalo">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#081A29;--bg-deep:#04101B;--ink:#E9E3D2;--muted:#A8B3BC;--faint:#6F8291;
+  --bronze:#C9963A;--bronze-deep:#9A7128;--slate:#4E697E;--blue:#0D2F4A;
+  --card:rgba(255,255,255,.035);--line:rgba(233,227,210,.13);--line-strong:rgba(233,227,210,.24);
+  --ok:#5FB48B;--warn:#D9A441;--off:#8A8F96;--sig:#6FA8DC;--err:#E07A6A;
+  --radius:10px;--shadow:0 10px 30px rgba(0,0,0,.35);
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;-webkit-text-size-adjust:100%}
+body{font-family:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);font-size:15px;line-height:1.5;
+  background:radial-gradient(1200px 600px at 85% -10%,rgba(201,150,58,.13),transparent 60%),radial-gradient(900px 500px at -10% 20%,rgba(78,105,126,.25),transparent 60%),linear-gradient(180deg,var(--bg) 0%,var(--bg-deep) 100%);
+  background-attachment:fixed;min-height:100vh;min-height:100dvh;overflow-x:clip}
+h1,h2,h3{font-family:Lora,Georgia,serif;font-weight:600;margin:0}
+a{color:var(--bronze)}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* top */
+.top{position:sticky;top:0;z-index:20;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);background:color-mix(in srgb,var(--bg-deep) 86%,transparent);border-bottom:1px solid var(--line);padding-top:var(--st)}
+.top-in{max-width:1120px;margin:0 auto;padding:10px calc(16px + var(--sr)) 10px calc(16px + var(--sl));display:flex;align-items:center;gap:12px}
+.mark{width:40px;height:40px;flex:none;border-radius:50%}
+.brand{display:flex;flex-direction:column;line-height:1.15}
+.brand b{font-family:Lora,Georgia,serif;font-size:18px;letter-spacing:.16em}
+.brand span{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.role{margin-left:auto;font-size:11.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--line-strong);color:var(--muted);white-space:nowrap;background:none;cursor:pointer}
+.role.ed{border-color:var(--bronze);color:var(--bronze)}
+.net{font-size:11px;color:var(--warn);white-space:nowrap}
+
+/* tabs: in alto su desktop, barra in basso su telefono */
+nav.tabs{max-width:1120px;margin:0 auto;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
+nav.tabs button{background:none;border:0;padding:11px 14px 12px;cursor:pointer;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:7px}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--bronze)}
+nav.tabs svg{width:20px;height:20px}
+@media(max-width:700px){
+  .top{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg-deep)}
+  footer{display:none}
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:none;padding:4px calc(4px + var(--sr)) calc(4px + var(--sb)) calc(4px + var(--sl));justify-content:space-around;gap:0;
+    background:color-mix(in srgb,var(--bg-deep) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line)}
+  nav.tabs button{flex:1;flex-direction:column;gap:2px;font-size:10.5px;padding:7px 2px 5px;border-bottom:0;min-height:50px}
+  nav.tabs button[aria-selected="true"]{color:var(--bronze)}
+  main{padding-bottom:calc(90px + var(--sb))!important}
+}
+main{max-width:1120px;margin:0 auto;padding:22px calc(16px + var(--sr)) 60px calc(16px + var(--sl))}
+.panel{display:none;animation:fade .3s ease}
+.panel.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.hero{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;margin-bottom:18px}
+.hero h1{font-size:clamp(24px,5vw,30px);line-height:1.1}
+.hero p{margin:4px 0 0;color:var(--muted);max-width:640px}
+.eyebrow{font-size:12px;color:var(--bronze);margin-bottom:6px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.grid{display:grid;gap:14px}
+@media(min-width:760px){.g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+/* toolbar */
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.search{flex:1 1 240px;position:relative}
+.search input{width:100%;padding:11px 12px 11px 36px;border-radius:8px;border:1px solid var(--line-strong);background:var(--card)}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.6}
+select{padding:11px 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--card)}
+select option{color:#13283A}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:9px 15px;border-radius:8px;border:1px solid var(--line-strong);background:var(--card);cursor:pointer;font-weight:500;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--bronze)}
+.btn:focus-visible,.chip:focus-visible,nav.tabs button:focus-visible{outline:2px solid var(--bronze);outline-offset:2px}
+.btn.pri{background:var(--bronze);border-color:var(--bronze);color:#1B1408}
+.btn.pri:hover{background:var(--bronze-deep);color:#fff}
+.btn.sm{min-height:38px;padding:6px 12px;font-size:13.5px}
+.btn.danger{color:var(--err);border-color:rgba(224,122,106,.45)}
+.btn.link{background:none;border:0;color:var(--bronze);padding:6px 4px;min-height:36px}
+.btn:disabled{opacity:.5;cursor:default}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;scrollbar-width:none}
+.chip{flex:none;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:none;cursor:pointer;color:var(--muted);font-size:13px}
+.chip[aria-pressed="true"]{border-color:var(--bronze);color:var(--ink);background:rgba(201,150,58,.12)}
+.chip .n{opacity:.6;margin-left:4px}
+
+/* docs */
+.cat-h{display:flex;align-items:baseline;gap:10px;margin:22px 0 8px}
+.cat-h h2{font-size:17px}
+.cat-h small{color:var(--faint)}
+.docs{display:flex;flex-direction:column;gap:8px}
+.doc{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.ic{width:44px;height:44px;border-radius:8px;display:grid;place-items:center;font-size:10.5px;font-weight:600;letter-spacing:.06em;border:1px solid var(--line-strong);color:var(--bronze);background:rgba(201,150,58,.07)}
+.doc .t{font-weight:600;font-family:Lora,Georgia,serif;font-size:15.5px}
+.doc .m{font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:2px}
+.doc .note{font-size:13px;color:var(--muted);margin-top:4px}
+.doc .act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--faint)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;border:1px solid currentColor}
+.s-bozza{color:var(--warn)}.s-definitivo{color:var(--ok)}.s-firmato{color:var(--sig)}.s-superato{color:var(--off)}
+.doc.superato{opacity:.6}
+@media(max-width:620px){.doc{grid-template-columns:38px minmax(0,1fr)}.ic{width:38px;height:38px;font-size:9px;letter-spacing:.02em}.doc .act{grid-column:1/-1;justify-content:flex-start}}
+.empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--line-strong);border-radius:var(--radius)}
+.note-box{border-left:3px solid var(--bronze);background:rgba(201,150,58,.08);padding:12px 14px;border-radius:0 8px 8px 0;font-size:14px}
+.banner{margin-bottom:14px;display:grid;gap:10px}
+
+/* associazione */
+dl.kv{display:grid;grid-template-columns:minmax(110px,38%) minmax(0,1fr);gap:8px 14px;margin:0}
+dl.kv dt{color:var(--muted);font-size:13px}
+dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+table.cd{width:100%;border-collapse:collapse;font-size:14px}
+table.cd th{text-align:left;font-size:12px;color:var(--bronze);font-weight:600;padding:8px 6px;border-bottom:1px solid var(--line-strong)}
+table.cd td{padding:9px 6px;border-bottom:1px solid var(--line)}
+.compart{display:flex;gap:12px;align-items:flex-start}
+.compart .lt{font-family:Lora,Georgia,serif;font-size:22px;color:var(--bronze);width:30px;text-align:center}
+.compart h3{font-size:16px}
+.compart p{margin:2px 0 0;color:var(--muted);font-size:13.5px}
+
+/* soci */
+.mem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+.mem b{display:block}
+.mem small{color:var(--muted);overflow-wrap:anywhere}
+
+/* media */
+.reel{display:grid;gap:20px;align-items:start;margin-bottom:18px}
+@media(min-width:760px){.reel{grid-template-columns:minmax(260px,360px) minmax(0,1fr)}}
+video{width:100%;border-radius:12px;background:#000;border:1px solid var(--line-strong);aspect-ratio:9/16;max-height:72vh;object-fit:contain}
+
+/* chat */
+.chatwrap{display:flex;flex-direction:column;height:calc(100dvh - 170px - var(--st));min-height:420px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+@media(max-width:700px){.chatwrap{height:calc(100dvh - 190px - var(--st) - var(--sb))}}
+.chathead{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg-deep) 70%,transparent)}
+.chathead img{width:38px;height:38px;flex:none}
+.chathead .gt{flex:1}
+.chathead .gt b{font-family:Lora,Georgia,serif;font-size:16px;display:block}
+.chathead .gt span{font-size:12.5px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line-strong);background:none;display:grid;place-items:center;cursor:pointer;color:var(--ink);flex:none}
+.msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:4px;background-image:radial-gradient(rgba(201,150,58,.05) 1px,transparent 1px);background-size:18px 18px;-webkit-overflow-scrolling:touch}
+.day{align-self:center;font-size:11.5px;color:var(--muted);background:var(--card);border:1px solid var(--line);padding:3px 10px;border-radius:999px;margin:10px 0 6px}
+.bub{max-width:min(80%,520px);padding:7px 10px 5px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}
+.bub.me{align-self:flex-end;background:rgba(201,150,58,.16);border-color:rgba(201,150,58,.35)}
+.bub .who{font-size:12px;font-weight:600;margin-bottom:1px}
+.bub .tm{font-size:10.5px;color:var(--faint);text-align:right;margin-top:2px;white-space:nowrap}
+.bub .del{background:none;border:0;color:var(--faint);cursor:pointer;font-size:10.5px;padding:0 0 0 8px}
+.bub.call{align-self:center;max-width:92%;text-align:center;background:rgba(78,105,126,.18)}
+.bub.pend{opacity:.6}
+.composer{display:flex;gap:8px;align-items:flex-end;padding:10px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg-deep) 70%,transparent)}
+.composer textarea{flex:1;resize:none;max-height:120px;min-height:44px;padding:10px 14px;border-radius:22px;border:1px solid var(--line-strong);background:var(--card);line-height:1.35}
+.sendbtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--bronze);color:#1B1408;cursor:pointer;display:grid;place-items:center;flex:none}
+.sendbtn:disabled{opacity:.45}
+.chatnote{padding:10px 14px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+
+/* dialoghi */
+.dlg-bg{position:fixed;inset:0;background:rgba(2,8,14,.66);display:none;align-items:center;justify-content:center;padding:16px;padding-top:calc(16px + var(--st));z-index:50}
+.dlg-bg.on{display:flex}
+.dlg{background:var(--bg);border:1px solid var(--line-strong);border-radius:14px;box-shadow:var(--shadow);width:100%;max-width:560px;max-height:88dvh;overflow:auto;padding:20px}
+.dlg.narrow{max-width:440px}
+.dlg h2{font-size:20px;margin-bottom:12px}
+.f{display:grid;gap:12px}
+.f label{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+.f input,.f select,.f textarea{padding:10px 11px;border-radius:8px;border:1px solid var(--line-strong);background:var(--card)}
+.f textarea{min-height:70px;resize:vertical}
+.f .row{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.foot{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.msg{font-size:13px;color:var(--muted);min-height:18px}
+.msg.err{color:var(--err)}
+
+/* accesso */
+#gate{min-height:100dvh;display:grid;place-items:center;padding:calc(24px + var(--st)) 20px calc(24px + var(--sb))}
+.gate{width:100%;max-width:400px;text-align:center}
+.gate img{width:120px;height:120px;margin:0 auto 14px;display:block;filter:drop-shadow(0 10px 30px rgba(0,0,0,.4))}
+.gate h1{font-size:30px;letter-spacing:.18em}
+.gate .sub{color:var(--muted);font-size:13px;margin:4px 0 24px}
+.gate .card{text-align:left}
+.install{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--sb));z-index:60;background:var(--bg);border:1px solid var(--bronze);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:flex-start;font-size:14px}
+.install img{width:44px;height:44px;border-radius:10px;flex:none}
+.install p{margin:0;flex:1}
+footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);font-size:12px}
+</style>
+</head>
+<body>
+
+<!-- ======= ACCESSO ======= -->
+<section id="gate">
+  <div class="gate">
+    <img src="seal-96.png" alt="">
+    <h1>DEDALO</h1>
+    <div class="sub">Esplorazione e Ricerca Storica · APS ETS<br>Archivio riservato ai soci</div>
+    <div class="card" id="gateBox"><div class="msg">Avvio…</div></div>
+  </div>
+</section>
+
+<!-- ======= APP ======= -->
+<div id="app" hidden>
+<header class="top">
+  <div class="top-in">
+    <img class="mark" src="seal-96.png" alt="">
+    <div class="brand"><b>DEDALO</b><span>Esplorazione e Ricerca Storica · APS ETS</span></div>
+    <span class="net" id="net" hidden>Offline</span>
+    <button class="role" id="role" title="Il tuo account">Socio</button>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="archivio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h18v13H3zM3 7l2-3h14l2 3M9 11h6"/></svg>Archivio</button>
+    <button role="tab" aria-selected="false" data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
+    <button role="tab" aria-selected="false" data-tab="assoc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>Associazione</button>
+    <button role="tab" aria-selected="false" data-tab="media"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Media</button>
+    <button role="tab" aria-selected="false" data-tab="soci" id="tabSoci" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg>Soci</button>
+  </nav>
+</header>
+
+<main>
+  <section class="panel on" id="p-archivio">
+    <div class="hero">
+      <div>
+        <div class="eyebrow">Area riservata · Direttivo e Fondatori</div>
+        <h1>Archivio documentale</h1>
+        <p>Atti, statuto, regolamenti, verbali e tutto il materiale dell'associazione.</p>
+      </div>
+      <button class="btn pri" id="addBtn" hidden>+ Aggiungi documento</button>
+    </div>
+    <div class="banner" id="loadNote"></div>
+    <div class="toolbar">
+      <div class="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Cerca per titolo, codice, nota…" aria-label="Cerca">
+      </div>
+      <select id="fStato" aria-label="Stato">
+        <option value="">Tutti gli stati</option><option value="bozza">Bozza</option><option value="definitivo">Definitivo</option>
+        <option value="firmato">Firmato</option><option value="superato">Superato</option>
+      </select>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="list"></div>
+  </section>
+
+  <section class="panel" id="p-chat">
+    <div class="chatwrap">
+      <div class="chathead">
+        <img src="seal-96.png" alt="">
+        <div class="gt"><b>Direttivo e Fondatori</b><span id="chatSub">Chat riservata del gruppo</span></div>
+        <button class="iconbtn" id="callBtn" title="Videochiamata" aria-label="Avvia videochiamata">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/></svg>
+        </button>
+      </div>
+      <div class="msgs" id="msgs" aria-live="polite"><div class="day">Caricamento dei messaggi…</div></div>
+      <form class="composer" id="composer">
+        <textarea id="msgIn" rows="1" maxlength="2000" placeholder="Scrivi un messaggio" aria-label="Messaggio"></textarea>
+        <button class="sendbtn" id="sendBtn" type="submit" aria-label="Invia" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5 21 12 3 3.5l.01 6.6L15 12 3.01 13.9z"/></svg></button>
+      </form>
+      <div class="chatnote" id="chatNote" hidden></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-assoc">
+    <div class="hero">
+      <div><div class="eyebrow">Scheda ente</div><h1>L'associazione</h1><p>Dati identificativi, organi sociali e comparti operativi.</p></div>
+      <button class="btn" id="editInfo" hidden>Modifica dati</button>
+    </div>
+    <div class="grid g2">
+      <div class="card"><h2 style="font-size:17px;margin-bottom:12px">Dati dell'ente</h2><dl class="kv" id="kv"></dl></div>
+      <div class="card">
+        <h2 style="font-size:17px;margin-bottom:8px">Consiglio Direttivo</h2>
+        <table class="cd"><thead><tr><th>Carica</th><th>Nome</th></tr></thead><tbody id="cdBody"></tbody></table>
+        <p style="font-size:13px;color:var(--muted);margin:12px 0 0" id="fondatori"></p>
+      </div>
+    </div>
+    <h2 style="font-size:19px;margin:28px 0 12px">Comparti operativi</h2>
+    <div class="grid g2">
+      <div class="card compart"><div class="lt">Θ</div><div><h3>Thalassa</h3><p>Esplorazione, documentazione e ricerca subacquea: relitti, reperti, siti costieri, ambiente marino.</p></div></div>
+      <div class="card compart"><div class="lt">Ι</div><div><h3>Icaro</h3><p>Documentazione dall'alto con UAS e sorvoli; Remote Pilot certificati OPEN e SPECIFIC category.</p></div></div>
+      <div class="card compart"><div class="lt">Ι</div><div><h3>Iapige</h3><p>Documentazione tecnica di costruzioni e opere: rilievi, fotogrammetria, modelli 3D, stato di conservazione.</p></div></div>
+      <div class="card compart"><div class="lt">Α</div><div><h3>Arianna</h3><p>Sicurezza trasversale di ogni attività: valutazione rischi, DPI, piani di emergenza, formazione.</p></div></div>
+    </div>
+    <div class="note-box" style="margin-top:22px">I documenti d'identità dei fondatori (Allegato B) non sono nell'app: sono conservati solo su Google Drive, nella cartella dell'associazione.</div>
+  </section>
+
+  <section class="panel" id="p-media">
+    <div class="hero"><div><div class="eyebrow">Comunicazione e immagine</div><h1>Video e media</h1><p>Materiali ufficiali di presentazione dell'associazione.</p></div></div>
+    <div id="mediaList"></div>
+  </section>
+
+  <section class="panel" id="p-soci">
+    <div class="hero">
+      <div><div class="eyebrow">Solo amministratori</div><h1>Soci autorizzati</h1><p>Chi è in questo elenco può entrare nell'app con la propria email (dopo averla verificata).</p></div>
+      <button class="btn pri" id="addMem">+ Autorizza socio</button>
+    </div>
+    <div class="docs" id="memList"></div>
+  </section>
+</main>
+<footer>Dedalo – Esplorazione e Ricerca Storica – APS ETS · Erice (TP) · Area riservata: non condividere le credenziali.</footer>
+</div>
+
+<!-- ======= DIALOGHI ======= -->
+<div class="dlg-bg" id="dDoc" role="dialog" aria-modal="true" aria-labelledby="dDocT">
+  <div class="dlg">
+    <h2 id="dDocT">Nuovo documento</h2>
+    <form class="f" id="docForm">
+      <label>Titolo<input name="title" required maxlength="160"></label>
+      <div class="row"><label>Codice<input name="code" maxlength="40" placeholder="DED-ADM-004"></label><label>Versione<input name="version" maxlength="30" placeholder="v1.0"></label></div>
+      <div class="row"><label>Categoria<select name="cat" id="catSel"></select></label>
+        <label>Stato<select name="status"><option value="bozza">Bozza</option><option value="definitivo">Definitivo</option><option value="firmato">Firmato</option><option value="superato">Superato</option></select></label></div>
+      <label>Data<input name="date" type="date"></label>
+      <label>Link Google Drive<input name="drive" type="url" placeholder="https://drive.google.com/…"></label>
+      <label id="fileLab" hidden>Oppure carica un file (PDF, immagine, video · max 20 MB)<input name="file" type="file" accept=".pdf,image/*,video/*"></label>
+      <div class="msg" id="fileNow"></div>
+      <label>Note<textarea name="note" maxlength="600"></textarea></label>
+      <div class="msg" id="docMsg"></div>
+      <div class="foot"><button type="button" class="btn" data-close>Annulla</button><button type="submit" class="btn pri" id="docSave">Salva</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="dlg-bg" id="dConf" role="dialog" aria-modal="true">
+  <div class="dlg narrow">
+    <h2 id="confT">Eliminare?</h2>
+    <p id="confTxt" style="color:var(--muted);margin:0"></p>
+    <div class="msg" id="confMsg"></div>
+    <div class="foot"><button class="btn" data-close>Annulla</button><button class="btn danger" id="confOk">Elimina</button></div>
+  </div>
+</div>
+
+<div class="dlg-bg" id="dVid" role="dialog" aria-modal="true">
+  <div class="dlg narrow" style="max-width:420px">
+    <h2 id="vidT"></h2>
+    <video id="vidEl" controls playsinline preload="metadata"></video>
+    <div class="foot"><button class="btn" data-close>Chiudi</button></div>
+  </div>
+</div>
+
+<div class="dlg-bg" id="dCall" role="dialog" aria-modal="true">
+  <div class="dlg narrow">
+    <h2>Videochiamata del gruppo</h2>
+    <p style="color:var(--muted);margin:0 0 12px;font-size:14px">Si apre Jitsi Meet (app o browser). Nella chat compare l'avviso con «Partecipa» per gli altri.</p>
+    <div class="f" id="callEdit" hidden><label>Link della stanza (https://…)<input id="callUrlIn" type="url"></label></div>
+    <div class="msg" id="callMsg"></div>
+    <div class="foot"><button class="btn" data-close>Annulla</button><a class="btn pri" id="callGo" target="_blank" rel="noopener">Avvia e avvisa il gruppo</a></div>
+  </div>
+</div>
+
+<div class="dlg-bg" id="dInfo" role="dialog" aria-modal="true">
+  <div class="dlg"><h2>Dati dell'associazione</h2><form class="f" id="infoForm"></form></div>
+</div>
+
+<div class="dlg-bg" id="dMem" role="dialog" aria-modal="true">
+  <div class="dlg narrow">
+    <h2 id="dMemT">Autorizza socio</h2>
+    <form class="f" id="memForm">
+      <label>Email del socio<input name="email" type="email" required autocomplete="off"></label>
+      <label>Nome e cognome<input name="name" required maxlength="80"></label>
+      <label>Ruolo<select name="role"><option value="socio">Socio · consultazione e chat</option><option value="admin">Amministratore · gestisce archivio e soci</option></select></label>
+      <div class="msg" id="memMsg"></div>
+      <div class="foot"><button type="button" class="btn" data-close>Annulla</button><button type="submit" class="btn pri">Salva</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="dlg-bg" id="dMe" role="dialog" aria-modal="true">
+  <div class="dlg narrow">
+    <h2>Il tuo account</h2>
+    <p id="meTxt" style="color:var(--muted);margin:0"></p>
+    <div class="foot"><button class="btn" data-close>Chiudi</button><button class="btn danger" id="logout">Esci</button></div>
+  </div>
+</div>
+
+<div class="install" id="install" hidden>
+  <img src="apple-touch-icon.png" alt="">
+  <p><b>Installa Dedalo sul telefono</b><br>In Safari tocca <b>Condividi</b> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg> e poi <b>Aggiungi alla schermata Home</b>.</p>
+  <button class="btn link" id="installX" aria-label="Chiudi">✕</button>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
