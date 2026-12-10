@@ -493,6 +493,7 @@ document.querySelectorAll("#p-campo .seg button").forEach(b => b.onclick = () =>
   sub = b.dataset.sub; document.querySelectorAll("#p-campo .seg button").forEach(x => x.setAttribute("aria-selected", x === b));
   document.querySelectorAll("#p-campo .sub").forEach(x => x.classList.toggle("on", x.id === "s-" + sub));
   if (sub === "pts") drawMap();
+  if (sub === "r3d") renderR3d();
 });
 $("#fPrj").onchange = e => { fPrj = e.target.value; renderPts(); };
 $("#fPst").onchange = e => { fPst = e.target.value; renderPts(); };
@@ -844,6 +845,31 @@ document.querySelectorAll("[data-exp]").forEach(b => b.onclick = () => {
   if (k === "geojson") download("dedalo-punti-" + d + ".geojson", "application/geo+json", JSON.stringify({ type: "FeatureCollection", features: f.map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: p.alt != null ? [p.lng, p.lat, p.alt] : [p.lng, p.lat] }, properties: { name: p.name, type: p.type, project: p.project, code: p.code, status: p.status, acc: p.acc, source: p.source, note: p.note } })) }, null, 1));
 });
 
+
+/* --- rilievi 3D --- */
+let r3d = null, mvP = null;
+const loadMV = () => mvP || (mvP = new Promise((ok, ko) => { const s = document.createElement("script"); s.type = "module"; s.src = "https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"; s.onload = ok; s.onerror = () => { mvP = null; ko(); }; document.head.append(s); }));
+async function renderR3d() {
+  const box = $("#r3dList"); if (!box) return;
+  if (!r3d) { try { r3d = (await (await fetch("rilievi.json", { cache: "no-cache" })).json()).rilievi; } catch (_) { box.textContent = ""; box.append(el("div", "empty", "Elenco dei rilievi non disponibile senza rete.")); return; } }
+  box.textContent = ""; const g = el("div", "r3d");
+  r3d.forEach(r => { const b = el("button"); const i = el("img"); i.src = r.poster; i.alt = ""; i.loading = "lazy"; const t = el("div", "tx"); t.append(el("b", null, r.title), el("small", null, r.place + " · " + r.depth)); b.append(i, t); b.onclick = () => openR3d(r); g.append(b); });
+  box.append(g);
+}
+function openR3d(r) {
+  const box = $("#r3dBox"); box.textContent = "";
+  const h = el("h2", null, r.title); h.id = "r3dT"; box.append(h, el("div", "msg", r.place + " · " + r.depth + " · " + prjName(r.project)));
+  const mv = el("div", "mvbox"); const b = el("button", "btn pri", "Apri il modello 3D · " + r.size); mv.style.background = "url('" + r.poster + "')";
+  b.onclick = () => { b.textContent = "Caricamento…"; loadMV().then(() => { const m = document.createElement("model-viewer"); m.setAttribute("src", r.glb); m.setAttribute("poster", r.poster); m.setAttribute("alt", r.title); ["camera-controls", "auto-rotate", "ar"].forEach(a => m.setAttribute(a, "")); m.setAttribute("touch-action", "pan-y"); m.setAttribute("exposure", "1.15"); mv.textContent = ""; mv.append(m); }).catch(() => { b.textContent = "Serve la connessione: riprova"; }); };
+  mv.append(b); box.append(mv);
+  r.paras.forEach(t => box.append(el("p", null, t)));
+  if (r.ref) { const p = el("p"); const a = el("a", null, "📍 " + r.ref.what + ": " + r.ref.lat + ", " + r.ref.lng); a.href = gmaps(r.ref.lat, r.ref.lng); a.target = "_blank"; a.rel = "noopener"; p.append(a); box.append(p); }
+  box.append(el("div", "note-box", r.rules));
+  const s = el("div", "sec"); s.append(el("h3", null, "Fonti"));
+  r.sources.forEach(([t, u]) => { const p = el("div"); p.style.fontSize = "13.5px"; const a = el("a", null, t); a.href = u; a.target = "_blank"; a.rel = "noopener"; p.append(a); s.append(p); });
+  s.append(el("div", "msg", "Rilievo: " + r.author + ", " + r.date)); box.append(s);
+  openDlg("#dR3d");
+}
 /* --- foto --- */
 $("#addPho").onclick = () => openPho("");
 function openPho(expId) { const f = $("#phoForm"); f.reset(); fillSel(); f.elements.exp.value = expId || ""; $("#phoPrev").hidden = true; $("#phoMsg").className = "msg"; $("#phoSave").disabled = false; openDlg("#dPho"); }

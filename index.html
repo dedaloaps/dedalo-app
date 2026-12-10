@@ -200,9 +200,15 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
 .ente .vf.no{color:var(--bronze)}
 .ente .act{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .enti{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.r3d{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.r3d button{all:unset;cursor:pointer;display:block;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--card)}
+.r3d img{width:100%;aspect-ratio:8/5;object-fit:cover;display:block;background:#04101b}
+.r3d .tx{padding:10px 12px}.r3d .tx b{display:block}.r3d .tx small{color:var(--muted)}
+.mvbox{display:flex;align-items:center;justify-content:center;background-size:cover!important;background-position:center!important;aspect-ratio:8/5;border-radius:10px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#16456b,#04101b 75%);margin:8px 0 12px}
+.mvbox model-viewer{width:100%;height:100%}
 /* campo */
-.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:999px;padding:3px;margin:0 0 16px;flex-wrap:wrap}
-.seg button{background:none;border:0;color:var(--muted);font-weight:600;padding:7px 14px;border-radius:999px;cursor:pointer}
+.seg{display:flex;width:max-content;max-width:100%;overflow-x:auto;border:1px solid var(--line-strong);border-radius:999px;padding:3px;margin:0 0 16px;scrollbar-width:none}
+.seg button{background:none;border:0;color:var(--muted);font-weight:600;padding:7px 11px;white-space:nowrap;flex:none;border-radius:999px;cursor:pointer}
 .seg button[aria-selected=true]{background:var(--bronze);color:#1B1408}
 .sub{display:none}.sub.on{display:block}
 .map{height:340px;border-radius:var(--radius);border:1px solid var(--line);margin:4px 0 10px;background:#0b2233}
@@ -357,7 +363,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
     </div>
     <div id="pushBox"></div>
     <div class="seg" role="tablist" aria-label="Sezioni del campo">
-      <button data-sub="exp" aria-selected="true">Spedizioni</button><button data-sub="pts" aria-selected="false">Punti GPS</button><button data-sub="pho" aria-selected="false">Foto</button>
+      <button data-sub="exp" aria-selected="true">Spedizioni</button><button data-sub="pts" aria-selected="false">Punti GPS</button><button data-sub="pho" aria-selected="false">Foto</button><button data-sub="r3d" aria-selected="false">Rilievi 3D</button>
     </div>
     <div class="sub on" id="s-exp">
       <div class="toolbar"><button class="btn pri fo" id="addExp" hidden>+ Nuova spedizione</button></div>
@@ -373,6 +379,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
       <div class="toolbar exp-row"><span class="msg" id="ptCount"></span><button class="btn sm" data-exp="csv">CSV</button><button class="btn sm" data-exp="kml">KML · Google Earth</button><button class="btn sm" data-exp="geojson">GeoJSON</button></div>
       <div class="docs" id="ptList"></div>
     </div>
+    <div class="sub" id="s-r3d"><div id="r3dList"></div></div>
     <div class="sub" id="s-pho">
       <div class="toolbar"><button class="btn pri fo" id="addPho" hidden>+ Aggiungi foto</button></div>
       <div class="phgrid" id="phoList"></div>
@@ -572,6 +579,10 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
 <div class="dlg-bg" id="dPhoV" role="dialog" aria-modal="true">
   <div class="dlg wide"><img id="pvImg" alt="" style="width:100%;border-radius:8px;background:#000;min-height:120px"><p id="pvCap" style="margin:10px 0 4px"></p><p class="msg" id="pvMeta"></p>
     <div class="foot"><button class="btn danger" id="pvDel" hidden>Elimina</button><button class="btn" data-close>Chiudi</button></div></div>
+</div>
+
+<div class="dlg-bg" id="dR3d" role="dialog" aria-modal="true" aria-labelledby="r3dT">
+  <div class="dlg wide"><div id="r3dBox"></div><div class="foot"><button class="btn" data-close>Chiudi</button></div></div>
 </div>
 
 <!-- allarme -->
