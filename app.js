@@ -14,7 +14,7 @@ const today = () => { const d = new Date(); return d.getFullYear() + "-" + Strin
 function fmtDate(d) { if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return d || ""; const [y, m, g] = d.split("-"); return g + "/" + m + "/" + y; }
 const CATS = [["fond", "Atti fondativi"], ["reg", "Regolamenti e protocolli"], ["verb", "Verbali e delibere"], ["amm", "Amministrazione e fisco"], ["enti", "Comunicazioni con enti"], ["prog", "Progetti e comparti"], ["media", "Comunicazione e immagine"], ["bandi", "Bandi e finanziamenti"]];
 const CATMAP = Object.fromEntries(CATS);
-const INFO_FIELDS = [["denominazione", "Denominazione"], ["forma", "Forma giuridica"], ["sede", "Sede legale"], ["costituzione", "Data di costituzione"], ["luogo", "Luogo dell'atto"], ["cf", "Codice fiscale"], ["piva", "Partita IVA"], ["ateco", "Codice ATECO"], ["quota", "Quota associativa"], ["fondo", "Fondo iniziale"], ["esercizio", "Primo esercizio"], ["email", "Email / PEC"], ["presidente", "Presidente"], ["vice", "Vicepresidente"], ["tesoriere", "Tesoriere"], ["consiglieri", "Consiglieri"], ["fondatori", "Soci fondatori"]];
+const INFO_FIELDS = [["denominazione", "Denominazione"], ["forma", "Forma giuridica"], ["sede", "Sede legale"], ["costituzione", "Data di costituzione"], ["luogo", "Luogo dell'atto"], ["cf", "Codice fiscale"], ["piva", "Partita IVA"], ["runts", "Iscrizione RUNTS"], ["ateco", "Codice ATECO"], ["quota", "Quota associativa"], ["fondo", "Fondo iniziale"], ["esercizio", "Primo esercizio"], ["email", "Email / PEC"], ["presidente", "Presidente"], ["vice", "Vicepresidente"], ["tesoriere", "Tesoriere"], ["consiglieri", "Consiglieri"], ["fondatori", "Soci fondatori"]];
 const ERR = {
   "auth/invalid-credential": "Email o password non corrette.", "auth/wrong-password": "Password non corretta.", "auth/user-not-found": "Nessun account con questa email.",
   "auth/email-already-in-use": "Esiste già un account con questa email: usa «Accedi».", "auth/weak-password": "La password deve avere almeno 6 caratteri.",
@@ -303,7 +303,7 @@ function playVideo(d) { $("#vidT").textContent = d.title; $("#vidEl").src = safe
 /* ---------- associazione ---------- */
 function renderInfo() {
   const kv = $("#kv"); kv.textContent = "";
-  ["denominazione", "forma", "sede", "costituzione", "luogo", "cf", "piva", "ateco", "quota", "fondo", "esercizio", "email"].forEach(k => {
+  ["denominazione", "forma", "sede", "costituzione", "luogo", "cf", "piva", "runts", "ateco", "quota", "fondo", "esercizio", "email"].forEach(k => {
     kv.append(el("dt", null, INFO_FIELDS.find(f => f[0] === k)[1]), el("dd", null, info[k] || "—"));
   });
   const tb = $("#cdBody"); tb.textContent = "";
