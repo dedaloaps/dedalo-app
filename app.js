@@ -108,7 +108,7 @@ function deniedScreen(u) {
 }
 
 /* ---------- stato ---------- */
-let me = null, canEdit = false, docs = [], info = {}, cat = "", editing = null, chatMsgs = [], callUrl = "", members = [], unsubs = [], presenceTimer = null, presence = [];
+let me = null, canEdit = false, docs = [], info = {}, cat = "", editing = null, chatMsgs = [], callUrl = "", members = [], enti = [], entiCat = "", entiEdit = null, unsubs = [], presenceTimer = null, presence = [];
 
 A.onAuthStateChanged(auth, u => {
   unsubs.forEach(f => { try { f(); } catch (_) {} }); unsubs = []; clearInterval(presenceTimer);
@@ -132,7 +132,7 @@ async function start(u) {
   canEdit = me.role === "admin";
   $("#gate").hidden = true; $("#app").hidden = false;
   $("#role").textContent = canEdit ? "Amministratore" : "Socio"; $("#role").classList.toggle("ed", canEdit);
-  $("#addBtn").hidden = $("#editInfo").hidden = $("#tabSoci").hidden = !canEdit;
+  $("#addBtn").hidden = $("#editInfo").hidden = $("#tabSoci").hidden = $("#addEnte").hidden = !canEdit;
   $("#fileLab").hidden = !STORAGE_ENABLED;
   listen();
 }
@@ -151,6 +151,8 @@ function listen() {
     chatMsgs = s.docs.map(x => Object.assign({ id: x.id, pending: x.metadata.hasPendingWrites }, x.data())).reverse(); renderChat();
   }, () => { $("#msgs").textContent = ""; $("#msgs").append(el("div", "day", "Chat non disponibile in questo momento.")); }));
   unsubs.push(F.onSnapshot(F.collection(db, "presence"), s => { presence = s.docs.map(x => Object.assign({ id: x.id }, x.data())); renderOnline(); }, () => {}));
+  unsubs.push(F.onSnapshot(F.collection(db, "enti"), s => { enti = s.docs.map(x => Object.assign({ id: x.id }, x.data())); renderEnti(); },
+    e => { enti = []; renderEnti(errMsg(e)); }));
   if (canEdit) unsubs.push(F.onSnapshot(F.collection(db, "members"), s => { members = s.docs.map(x => Object.assign({ id: x.id }, x.data())); renderMembers(); }, () => {}));
   beat(); presenceTimer = setInterval(() => { beat(); renderOnline(); }, 30000);
 }
@@ -346,6 +348,94 @@ $("#memForm").onsubmit = async e => {
   try { await F.setDoc(F.doc(db, "members", email), { email, name: f.elements.name.value.trim(), role: f.elements.role.value, added: new Date().toISOString(), by: me.email }); closeDlg($("#dMem")); }
   catch (err) { $("#memMsg").textContent = errMsg(err); $("#memMsg").className = "msg err"; }
 };
+
+
+/* ---------- rubrica enti ---------- */
+const ENTI_CATS = [["locali", "Enti locali"], ["regione", "Soprintendenze e Regione"], ["stato", "Ministeri e organi dello Stato"], ["difesa", "Forze armate e Difesa"],
+  ["archivi", "Archivi e istituti italiani"], ["musei", "Musei"], ["esteri", "Archivi esteri"], ["partner", "Associazioni e partner"]];
+ENTI_CATS.forEach(([k, l]) => { const o = el("option", null, l); o.value = k; $("#enteCat").append(o); });
+const telHref = t => "tel:" + String(t).split("/")[0].split("(")[0].replace(/[^\d+]/g, "");
+function enteLine(k, v, href, cls) {
+  const r = el("div", "ln"); r.append(el("span", "k" + (cls ? " " + cls : ""), k));
+  if (href) { const a = el("a", null, v); a.href = href; if (href.startsWith("http")) { a.target = "_blank"; a.rel = "noopener"; } r.append(a); } else r.append(el("span", null, v));
+  return r;
+}
+function enteCard(x) {
+  const c = el("div", "card ente");
+  c.append(el("div", "t", x.name || "(senza nome)"));
+  if (x.office) c.append(el("div", "o", x.office));
+  if (x.address) c.append(enteLine("Indirizzo", x.address, "https://maps.google.com/?q=" + encodeURIComponent(x.address)));
+  if (x.phone) c.append(enteLine("Tel.", x.phone, telHref(x.phone)));
+  if (x.pec) c.append(enteLine("PEC", x.pec, "mailto:" + x.pec, "pec"));
+  if (x.email) c.append(enteLine("Email", x.email, "mailto:" + x.email));
+  const w = safeHttps(x.web); if (w) c.append(enteLine("Sito", w.replace(/^https:\/\/(www\.)?/i, "").replace(/\/$/, ""), w));
+  if (x.contact) c.append(enteLine("Referente", x.contact));
+  if (x.note) c.append(el("div", "nt", x.note));
+  c.append(x.verified ? el("div", "vf", "Verificato il " + fmtDate(x.verified) + (x.source ? " · fonte: " + x.source : "")) : el("div", "vf no", "Contatti non ancora verificati"));
+  const act = el("div", "act");
+  const cp = x.pec || x.email;
+  if (cp) { const b = el("button", "btn sm", "Copia " + (x.pec ? "PEC" : "email")); b.onclick = async () => { try { await navigator.clipboard.writeText(cp); b.textContent = "Copiata ✓"; } catch (_) { b.textContent = cp; } setTimeout(() => b.textContent = "Copia " + (x.pec ? "PEC" : "email"), 2000); }; act.append(b); }
+  if (canEdit) { const e = el("button", "btn sm", "Modifica"); e.onclick = () => openEnte(x); act.append(e); }
+  if (act.children.length) c.append(act);
+  return c;
+}
+function renderEnti(err) {
+  const nb = $("#entiNote"); nb.textContent = "";
+  if (err) nb.append(el("div", "note-box", "Rubrica non disponibile (" + err + "). Se sei amministratore, controlla che le regole Firestore includano la raccolta «enti»."));
+  if (canEdit && !err) {
+    const n = el("div", "note-box"); n.style.marginBottom = "14px";
+    n.append(document.createTextNode(enti.length ? "Puoi aggiungere le voci verificate mancanti dall'elenco ufficiale Dedalo (le schede già presenti non vengono toccate). " : "Rubrica vuota. Importa gli enti verificati finora (contatti controllati sui siti istituzionali, dicembre 2026). "));
+    const b = el("button", "btn sm pri", enti.length ? "Importa voci mancanti" : "Importa rubrica"); b.onclick = () => importEnti(b); n.append(b);
+    nb.append(n);
+  }
+  const chips = $("#entiChips"); chips.textContent = "";
+  const counts = {}; enti.forEach(x => counts[x.cat] = (counts[x.cat] || 0) + 1);
+  const mk = (k, l) => { const b = el("button", "chip", l); b.append(el("span", "n", String(k ? counts[k] || 0 : enti.length))); b.setAttribute("aria-pressed", entiCat === k ? "true" : "false"); b.onclick = () => { entiCat = k; renderEnti(err); }; chips.append(b); };
+  mk("", "Tutti"); ENTI_CATS.forEach(([k, l]) => { if (counts[k]) mk(k, l); });
+  const box = $("#entiList"); box.textContent = "";
+  const q = lower($("#qEnti").value);
+  const f = enti.filter(x => (!entiCat || x.cat === entiCat) && (!q || ["name", "office", "address", "phone", "pec", "email", "contact", "note"].some(k => lower(x[k]).includes(q))));
+  if (!enti.length) { box.append(el("div", "empty", "La rubrica è vuota.")); return; }
+  if (!f.length) { box.append(el("div", "empty", "Nessun ente corrisponde alla ricerca.")); return; }
+  ENTI_CATS.forEach(([k, l]) => {
+    const g = f.filter(x => (x.cat || "partner") === k); if (!g.length) return;
+    g.sort((a, b) => String(a.name).localeCompare(String(b.name), "it"));
+    const h = el("div", "cat-h"); h.append(el("h2", null, l), el("small", null, g.length + (g.length === 1 ? " ente" : " enti")));
+    const list = el("div", "enti"); g.forEach(x => list.append(enteCard(x))); box.append(h, list);
+  });
+}
+$("#qEnti").addEventListener("input", () => renderEnti());
+async function importEnti(btn) {
+  btn.disabled = true;
+  try {
+    const seed = await (await fetch("enti.json", { cache: "no-store" })).json();
+    const have = new Set(enti.map(x => x.id)), batch = F.writeBatch(db); let n = 0;
+    Object.entries(seed.enti).forEach(([id, d]) => { if (!have.has(id)) { batch.set(F.doc(db, "enti", id), Object.assign({}, d, { updated: new Date().toISOString(), by: me.email })); n++; } });
+    if (n) await batch.commit();
+    btn.textContent = n ? n + " enti importati ✓" : "Nessuna voce mancante";
+  } catch (e) { $("#entiNote").append(el("div", "msg err", "Importazione non riuscita: " + errMsg(e))); btn.disabled = false; }
+}
+const ENTE_KEYS = ["name", "cat", "office", "address", "phone", "contact", "pec", "email", "web", "note", "verified", "source"];
+function openEnte(x) {
+  entiEdit = x || null; const f = $("#enteForm"); f.reset();
+  $("#dEnteT").textContent = x ? "Modifica ente" : "Nuovo ente"; $("#enteMsg").textContent = ""; $("#enteMsg").className = "msg";
+  if (x) ENTE_KEYS.forEach(k => { f.elements[k].value = x[k] || ""; });
+  else { f.elements.cat.value = entiCat || "locali"; f.elements.verified.value = today(); }
+  $("#enteDel").hidden = !x;
+  openDlg("#dEnte");
+}
+$("#addEnte").onclick = () => openEnte(null);
+$("#enteForm").onsubmit = async e => {
+  e.preventDefault(); const f = e.target, d = {};
+  ENTE_KEYS.forEach(k => d[k] = f.elements[k].value.trim());
+  d.pec = lower(d.pec); d.email = d.email.trim();
+  if (d.web && !safeHttps(d.web)) { $("#enteMsg").textContent = "Il sito deve iniziare con https://"; $("#enteMsg").className = "msg err"; return; }
+  d.updated = new Date().toISOString(); d.by = me.email;
+  const id = entiEdit ? entiEdit.id : (lower(d.name).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "ente") + "-" + Date.now().toString(36);
+  try { await F.setDoc(F.doc(db, "enti", id), d); closeDlg($("#dEnte")); }
+  catch (err) { $("#enteMsg").textContent = errMsg(err); $("#enteMsg").className = "msg err"; }
+};
+$("#enteDel").onclick = () => { const x = entiEdit; if (!x) return; closeDlg($("#dEnte")); confirmBox("Eliminare l'ente?", "«" + (x.name || "") + "» verrà tolto dalla rubrica per tutti.", () => F.deleteDoc(F.doc(db, "enti", x.id))); };
 
 /* ---------- chat ---------- */
 const COLORS = ["#E0812E", "#5FB48B", "#6FA8DC", "#C9963A", "#D36D8C", "#8C7AE6", "#3FB6B2", "#E06A5A"];
