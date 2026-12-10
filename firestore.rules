@@ -1,0 +1,97 @@
+rules_version = '2';
+// Regole di sicurezza Firestore — Dedalo · Archivio riservato
+// Incollare in: Console Firebase › Firestore Database › Regole › Pubblica
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signed()  { return request.auth != null && request.auth.token.email_verified == true; }
+    function email()   { return request.auth.token.email.lower(); }
+    // Presidente: sempre amministratore (stessa email di config.js)
+    function owner()   { return signed() && email() == 'dario-trainer@tiscali.it'; }
+    function member()  { return owner() || (signed() && exists(/databases/$(database)/documents/members/$(email()))); }
+    function admin()   { return owner() || (member() && get(/databases/$(database)/documents/members/$(email())).data.role == 'admin'); }
+    // Operatore di campo: amministratore oppure socio con field = true
+    function fieldOp() { return admin() || (member() && get(/databases/$(database)/documents/members/$(email())).data.get('field', false) == true); }
+    function mine()    { return request.resource.data.by == request.auth.uid; }
+
+    // Elenco dei soci autorizzati (id documento = email in minuscolo)
+    match /members/{mail} {
+      allow get:  if signed() && (mail == email() || member());
+      allow list: if member();
+      allow write: if admin();
+    }
+
+    // Archivio documentale
+    match /docs/{id} {
+      allow read:  if member();
+      allow write: if admin();
+    }
+
+    // Dati dell'ente e stanza videochiamata
+    match /info/{id} {
+      allow read:  if member();
+      allow write: if admin();
+    }
+
+    // Chat del gruppo
+    match /chat/{id} {
+      allow read: if member();
+      allow create: if member()
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.kind in ['msg', 'call']
+        && (request.resource.data.kind == 'call' || (request.resource.data.text is string && request.resource.data.text.size() <= 2000));
+      allow delete: if member() && (resource.data.by == request.auth.uid || admin());
+      allow update: if false;
+    }
+
+    // Rubrica enti
+    match /enti/{id} {
+      allow read:  if member();
+      allow write: if admin();
+    }
+
+    // CAMPO · spedizioni (l'allarme lo può aggiornare ogni socio, per la presa in carico)
+    match /expeditions/{id} {
+      allow read:   if member();
+      allow create: if fieldOp() && mine();
+      allow update: if fieldOp() || (member() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alarm']));
+      allow delete: if admin();
+    }
+
+    // CAMPO · punti GPS
+    match /points/{id} {
+      allow read:   if member();
+      allow create: if fieldOp() && mine() && (admin() || request.resource.data.status == 'da_validare');
+      allow update: if admin() || (fieldOp() && resource.data.by == request.auth.uid && resource.data.status == 'da_validare' && request.resource.data.status == 'da_validare');
+      allow delete: if admin() || (resource.data.by == request.auth.uid && resource.data.status == 'da_validare');
+    }
+
+    // CAMPO · foto (miniatura e foto ridotta)
+    match /photos/{id} {
+      allow read:   if member();
+      allow create: if fieldOp() && mine();
+      allow update, delete: if admin() || resource.data.by == request.auth.uid;
+    }
+    match /photo_full/{id} {
+      allow read:   if member();
+      allow create: if fieldOp() && mine() && request.resource.data.img.size() < 1000000;
+      allow delete: if admin() || resource.data.by == request.auth.uid;
+    }
+
+    // Iscrizioni alle notifiche di allarme (ognuno solo la propria)
+    match /push_subs/{uid} {
+      allow read, write: if member() && uid == request.auth.uid;
+    }
+
+    // Chiavi del server: nessun accesso dall'app
+    match /secret/{id} {
+      allow read, write: if false;
+    }
+
+    // Chi è in linea
+    match /presence/{uid} {
+      allow read:  if member();
+      allow write: if member() && uid == request.auth.uid;
+    }
+  }
+}
