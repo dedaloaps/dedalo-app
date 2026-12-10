@@ -12,7 +12,7 @@ Il database è **Firebase** (Google), piano gratuito **Spark**: accesso con emai
 | config.js | **da compilare**: dati del progetto Firebase |
 | manifest.webmanifest, sw.js, icone .png | installazione sul telefono e funzionamento offline |
 | firestore.rules | regole di sicurezza da incollare in Firebase |
-| storage.rules | solo se un giorno attivi il caricamento file (piano Blaze) |
+| storage.rules | regole per i file caricati (chat e archivio, piano Blaze) |
 | seed.json | i 9 documenti e i dati dell'ente esportati dall'archivio su Claude il 5/12/2026 |
 
 ## 1 · Crea il progetto Firebase (10 minuti, anche da iPhone)
@@ -58,11 +58,31 @@ Il database è **Firebase** (Google), piano gratuito **Spark**: accesso con emai
 
 Sostituisci i file sul repository (o su Aruba). Per forzare l'aggiornamento sui telefoni cambia il numero in `sw.js` (`dedalo-v1.0.0` → `dedalo-v1.0.1`).
 
-## Caricare file direttamente nell'app (facoltativo)
+## Notifiche e numero sull'icona
 
-Dal 2024 Cloud Storage di Firebase richiede il piano **Blaze** (carta collegata, con quota gratuita inclusa). Se lo attivi: *Build › Storage › Inizia*, incolla `storage.rules`, poi in `config.js` metti `STORAGE_ENABLED = true`. Consiglio: imposta un *avviso di budget* a 1 € nella console Google Cloud.
+- Nella Chat tocca la **campanella** e consenti le notifiche. Da quel momento l'icona di Dedalo sulla Home mostra il **numero dei messaggi non letti** (anche la scheda *Chat* ha il contatore) e arriva una notifica quando qualcuno scrive mentre l'app è aperta in secondo piano.
+- iPhone: serve iOS 16.4 o successivo e l'app **installata sulla Home** (in Safari le notifiche non ci sono). Se le hai rifiutate: *Impostazioni › Notifiche › Dedalo*.
+- Il numero si azzera aprendo la Chat.
+- Limite: con l'app **chiusa del tutto** il numero si aggiorna alla riapertura. Per ricevere notifiche e numero anche ad app chiusa servono le notifiche push (Firebase Cloud Messaging + una Cloud Function, piano Blaze): è il passo successivo.
+
+## Inviare file nella chat (foto, video, PDF, documenti, archivi…)
+
+Nella Chat la **graffetta** a sinistra del messaggio allega uno o più file di qualsiasi tipo, fino a **2 GB** ciascuno. Sul computer si possono anche trascinare nella chat o incollare.
+
+- I file vengono caricati **originali, byte per byte**: nessuna riduzione di qualità o risoluzione. Per le foto l'app crea in più una piccola anteprima (1280 px) solo per mostrarla nella chat; toccando la foto o «Originale» si apre il file intero.
+- Il caricamento riprende da solo se la rete si interrompe un momento; tieni l'app aperta finché la barra arriva al 100% (su iPhone, se l'app va in background il caricamento si ferma).
+- Chi ha inviato il file (o un amministratore) può eliminarlo: viene cancellato anche dallo spazio di archiviazione.
+
+**Per attivarlo** (una volta sola) serve Cloud Storage, che dal 2024 richiede il piano **Blaze** (carta collegata, quota gratuita inclusa):
+1. Console Firebase › **Aggiorna a Blaze**; poi in console Google Cloud › Fatturazione › *Budget e avvisi* metti un avviso a 1–5 €.
+2. **Build › Storage › Inizia** (posizione: se possibile `us-central1`, che ha 5 GB gratuiti; le altre regioni si pagano a GB, pochi centesimi al mese).
+3. Scheda **Regole** di Storage: incolla `storage.rules` → **Pubblica**. La prima volta Firebase chiede di consentire a Storage di leggere Firestore (serve per riconoscere i soci): **Consenti**.
+4. In `config.js` metti `STORAGE_ENABLED = true` e carica il file aggiornato.
+5. Regole di Firestore: se la regola della raccolta `chat` controlla i campi, aggiungi il tipo `file` con i campi `fileName, size, ctype, fileUrl, filePath, thumbUrl, thumbPath, w, h` oltre a `by, name, ts, kind`.
+
+Finché non è attivo, la graffetta avvisa che l'invio file non è ancora abilitato.
 
 ## Limiti attuali
 
-- Niente notifiche push per i nuovi messaggi (si possono aggiungere con Firebase Cloud Messaging: iOS le consente alle app installate sulla Home).
+- Niente notifiche push ad app chiusa (si possono aggiungere con Firebase Cloud Messaging: iOS le consente alle app installate sulla Home).
 - Non è un'app dell'App Store: per pubblicarla lì servono un Mac con Xcode e l'account Apple Developer (99 €/anno); questa stessa app può essere impacchettata in seguito con Capacitor.

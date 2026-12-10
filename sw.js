@@ -1,5 +1,5 @@
 // Service worker: l'app si apre anche senza rete (i dati restano nella cache di Firestore).
-const VERSION = "dedalo-v1.0.3";
+const VERSION = "dedalo-v1.1.0";
 const SHELL = [
   "./", "./index.html", "./app.js", "./config.js", "./manifest.webmanifest",
   "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./seal-96.png",
@@ -32,4 +32,14 @@ self.addEventListener("fetch", e => {
     if (r.ok || r.type === "opaque") { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); }
     return r;
   })));
+});
+
+// tocco sulla notifica: apre (o porta in primo piano) l'app sulla chat
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    const c = list.find(x => x.url.startsWith(self.registration.scope));
+    if (c) { c.postMessage({ open: "chat" }); return c.focus(); }
+    return self.clients.openWindow("./#chat");
+  }));
 });
