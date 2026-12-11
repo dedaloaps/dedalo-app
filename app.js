@@ -963,7 +963,7 @@ function renderOnline() {
   $("#chatSub").textContent = typing.length ? (typing[0].name || "Qualcuno") + " sta scrivendo…" :
     on.length ? "In linea: " + on.map(p => (p.name || "Socio") + (me && p.id === me.id ? " (tu)" : "")).join(", ") : "Chat riservata del gruppo";
 }
-function newRoomUrl() { const a = new Uint8Array(9); crypto.getRandomValues(a); return "https://meet.jit.si/Dedalo-APS-" + Array.from(a, b => b.toString(36).padStart(2, "0")).join(""); }
+function newRoomUrl() { const a = new Uint8Array(9); crypto.getRandomValues(a); return "https://meet.jit.si/Dedalo-" + Array.from(a, b => b.toString(36).padStart(2, "0")).join(""); }
 $("#callBtn").onclick = () => {
   const url = safeHttps(callUrl) || (canEdit ? newRoomUrl() : "");
   $("#callEdit").hidden = !canEdit; $("#callUrlIn").value = url; $("#callMsg").textContent = url ? "" : "Stanza non ancora configurata: chiedi a un amministratore.";

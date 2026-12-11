@@ -1,7 +1,7 @@
 {
   "name": "Dedalo · Archivio riservato",
   "short_name": "Dedalo",
-  "description": "Archivio documentale, chat e dati dell'associazione Dedalo – Esplorazione e Ricerca Storica APS ETS",
+  "description": "Archivio documentale, chat e dati dell'associazione Dedalo – Esplorazione e Ricerca Storica",
   "lang": "it",
   "start_url": "./",
   "scope": "./",
