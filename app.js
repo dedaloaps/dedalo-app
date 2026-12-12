@@ -132,7 +132,7 @@ async function start(u) {
   canEdit = me.role === "admin"; fieldOp = canEdit || me.field;
   $("#gate").hidden = true; $("#app").hidden = false;
   $("#role").textContent = canEdit ? "Amministratore" : "Socio"; $("#role").classList.toggle("ed", canEdit);
-  $("#addBtn").hidden = $("#editInfo").hidden = $("#tabSoci").hidden = $("#addEnte").hidden = !canEdit;
+  $("#addBtn").hidden = $("#addVid").hidden = $("#editInfo").hidden = $("#tabSoci").hidden = $("#addEnte").hidden = !canEdit;
   $("#fileLab").hidden = !STORAGE_ENABLED;
   document.querySelectorAll(".fo").forEach(b => b.hidden = !fieldOp);
   listen();
@@ -253,21 +253,22 @@ function renderList() {
 }
 $("#q").addEventListener("input", renderList); $("#fStato").addEventListener("change", renderList);
 CATS.forEach(([k, l]) => { const o = el("option", null, l); o.value = k; $("#catSel").append(o); });
-function openDoc(d) {
+function openDoc(d, preset) {
   editing = d || null; const f = $("#docForm"); f.reset();
-  $("#dDocT").textContent = d ? "Modifica documento" : "Nuovo documento"; $("#docMsg").textContent = ""; $("#docMsg").className = "msg";
+  $("#dDocT").textContent = d ? "Modifica documento" : preset === "media" ? "Nuovo video" : "Nuovo documento"; $("#docMsg").textContent = ""; $("#docMsg").className = "msg";
   if (d) ["title", "code", "version", "cat", "status", "date", "drive", "note"].forEach(k => { if (f.elements[k]) f.elements[k].value = d[k] || ""; });
-  else { f.elements.cat.value = cat || "fond"; f.elements.status.value = "bozza"; f.elements.date.value = today(); }
+  else { f.elements.cat.value = preset || cat || "fond"; f.elements.status.value = preset === "media" ? "definitivo" : "bozza"; f.elements.date.value = today(); }
   $("#fileNow").textContent = d && d.fileUrl ? "File caricato: " + (d.fileName || typeLabel(d)) + (STORAGE_ENABLED ? " — scegline uno nuovo solo per sostituirlo." : "") : "";
   openDlg("#dDoc");
 }
 $("#addBtn").onclick = () => openDoc(null);
+$("#addVid").onclick = () => openDoc(null, "media");
 $("#docForm").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, msg = $("#docMsg"), btn = $("#docSave");
   const drive = f.elements.drive.value.trim();
   if (drive && !/^https:\/\//i.test(drive)) { msg.textContent = "Il link deve iniziare con https://"; msg.className = "msg err"; return; }
   const file = STORAGE_ENABLED ? f.elements.file.files[0] : null;
-  if (file && file.size > 20 * 1024 * 1024) { msg.textContent = "Il file supera i 20 MB: caricalo su Drive e incolla il link."; msg.className = "msg err"; return; }
+  if (file && file.size > MAX_FILE) { msg.textContent = "Il file supera i 2 GB: caricalo su Drive e incolla il link."; msg.className = "msg err"; return; }
   btn.disabled = true; msg.className = "msg";
   const data = { title: f.elements.title.value.trim(), code: f.elements.code.value.trim(), version: f.elements.version.value.trim(), cat: f.elements.cat.value, status: f.elements.status.value, date: f.elements.date.value, drive, note: f.elements.note.value.trim(), updated: new Date().toISOString(), by: me.email };
   if (editing) ["fileUrl", "filePath", "ctype", "fileName", "order"].forEach(k => { if (editing[k] != null) data[k] = editing[k]; });
@@ -276,9 +277,9 @@ $("#docForm").addEventListener("submit", async e => {
     if (file) {
       const st = await getStorage(); msg.textContent = "Caricamento del file… 0%";
       const path = "archivio/" + ref.id + "/" + Date.now() + "-" + file.name.replace(/[^\w.\-]+/g, "_");
-      const task = storageMod.uploadBytesResumable(storageMod.ref(st, path), file, { contentType: file.type });
-      await new Promise((ok, ko) => task.on("state_changed", s => { msg.textContent = "Caricamento del file… " + Math.round(s.bytesTransferred / s.totalBytes * 100) + "%"; }, ko, ok));
-      data.fileUrl = await storageMod.getDownloadURL(task.snapshot.ref); data.filePath = path; data.ctype = file.type; data.fileName = file.name;
+      const task = storageMod.uploadBytesResumable(storageMod.ref(st, path), file, { contentType: file.type || "application/octet-stream" });
+      await new Promise((ok, ko) => task.on("state_changed", s => { msg.textContent = "Caricamento del file… " + Math.floor(s.bytesTransferred / s.totalBytes * 100) + "% di " + fmtSize(s.totalBytes) + " · tieni l'app aperta"; }, ko, ok));
+      data.fileUrl = await storageMod.getDownloadURL(task.snapshot.ref); data.filePath = path; data.ctype = file.type || "application/octet-stream"; data.fileName = file.name; data.size = file.size;
       if (editing && editing.filePath) storageMod.deleteObject(storageMod.ref(st, editing.filePath)).catch(() => {});
     }
     msg.textContent = "Salvataggio…";
@@ -300,7 +301,7 @@ function renderMedia() {
   items.forEach(d => {
     const w = el("div", "reel card");
     const fu = safeHttps(d.fileUrl);
-    if (fu && isVideo(d)) { const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.preload = "metadata"; v.src = fu; w.append(v); }
+    if (fu && isVideo(d)) { const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.preload = "metadata"; v.src = fu + "#t=0.1"; w.append(v); }
     const t = el("div"); t.append(el("div", "eyebrow", CATMAP[d.cat] || ""), el("h2", null, d.title));
     const m = el("p", null, [d.version, fmtDate(d.date)].filter(Boolean).join(" · ")); m.style.color = "var(--muted)"; t.append(m);
     if (d.note) t.append(el("p", null, d.note));

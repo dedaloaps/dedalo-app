@@ -82,6 +82,11 @@ Nella Chat la **graffetta** a sinistra del messaggio allega uno o più file di q
 
 Finché non è attivo, la graffetta avvisa che l'invio file non è ancora abilitato.
 
+## Caricare video e file nell'Archivio e nei Media
+
+Gli amministratori caricano i video dalla scheda **Media › + Aggiungi video** (o da *Archivio › Aggiungi documento*, categoria «Comunicazione e immagine»). Si accetta qualsiasi file fino a **2 GB**, caricato **originale**: tieni l'app aperta finché la percentuale arriva al 100%.
+Su iPhone, per non far ridurre il video, sceglilo da **Sfoglia/File**; se lo prendi dalla Libreria foto tocca **Opzioni** e scegli **Attuale** (non «Più compatibile»), quando l'opzione compare.
+
 ## Limiti attuali
 
 - Niente notifiche push ad app chiusa (si possono aggiungere con Firebase Cloud Messaging: iOS le consente alle app installate sulla Home).
