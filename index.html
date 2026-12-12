@@ -319,6 +319,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
       <button class="btn pri" id="addBtn" hidden>+ Aggiungi documento</button>
     </div>
     <div class="banner" id="loadNote"></div>
+    <div class="banner" id="postCost"></div>
     <div class="toolbar">
       <div class="search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -381,7 +382,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
   </section>
 
   <section class="panel" id="p-media">
-    <div class="hero"><div><div class="eyebrow">Comunicazione e immagine</div><h1>Video e media</h1><p>Materiali ufficiali di presentazione dell'associazione.</p></div></div>
+    <div class="hero"><div><div class="eyebrow">Comunicazione e immagine</div><h1>Video e media</h1><p>Materiali ufficiali di presentazione dell'associazione.</p></div><button class="btn pri" id="addVid" hidden>+ Aggiungi video</button></div>
     <div id="mediaList"></div>
   </section>
 
@@ -452,7 +453,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
         <label>Stato<select name="status"><option value="bozza">Bozza</option><option value="definitivo">Definitivo</option><option value="firmato">Firmato</option><option value="superato">Superato</option></select></label></div>
       <label>Data<input name="date" type="date"></label>
       <label>Link Google Drive<input name="drive" type="url" placeholder="https://drive.google.com/…"></label>
-      <label id="fileLab" hidden>Oppure carica un file (PDF, immagine, video · max 20 MB)<input name="file" type="file" accept=".pdf,image/*,video/*"></label>
+      <label id="fileLab" hidden>Oppure carica un file (video, PDF, foto o altro · originale, fino a 2 GB)<input name="file" type="file"></label>
       <div class="msg" id="fileNow"></div>
       <label>Note<textarea name="note" maxlength="600"></textarea></label>
       <div class="msg" id="docMsg"></div>
@@ -464,7 +465,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
 <div class="dlg-bg" id="dConf" role="dialog" aria-modal="true">
   <div class="dlg narrow">
     <h2 id="confT">Eliminare?</h2>
-    <p id="confTxt" style="color:var(--muted);margin:0"></p>
+    <p id="confTxt" style="color:var(--muted);margin:0;white-space:pre-line"></p>
     <div class="msg" id="confMsg"></div>
     <div class="foot"><button class="btn" data-close>Annulla</button><button class="btn danger" id="confOk">Elimina</button></div>
   </div>

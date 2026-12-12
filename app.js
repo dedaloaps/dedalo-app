@@ -132,7 +132,7 @@ async function start(u) {
   canEdit = me.role === "admin"; fieldOp = canEdit || me.field;
   $("#gate").hidden = true; $("#app").hidden = false;
   $("#role").textContent = canEdit ? "Amministratore" : "Socio"; $("#role").classList.toggle("ed", canEdit);
-  $("#addBtn").hidden = $("#editInfo").hidden = $("#tabSoci").hidden = $("#addEnte").hidden = !canEdit;
+  $("#addBtn").hidden = $("#addVid").hidden = $("#editInfo").hidden = $("#tabSoci").hidden = $("#addEnte").hidden = !canEdit;
   $("#fileLab").hidden = !STORAGE_ENABLED;
   document.querySelectorAll(".fo").forEach(b => b.hidden = !fieldOp);
   listen();
@@ -144,9 +144,9 @@ function listen() {
   unsubs.push(F.onSnapshot(F.collection(db, "docs"), { includeMetadataChanges: true }, s => {
     docs = s.docs.map(x => Object.assign({ id: x.id }, x.data()));
     if (!s.metadata.fromCache) { clearTimeout(timer); note(""); }
-    renderChips(); renderList(); renderMedia();
+    renderChips(); renderList(); renderMedia(); renderPostCost();
   }, e => { clearTimeout(timer); note("Impossibile leggere l'archivio (" + errMsg(e) + ")."); }));
-  unsubs.push(F.onSnapshot(F.doc(db, "info", "assoc"), s => { info = s.exists() ? s.data() : {}; renderInfo(); }, () => {}));
+  unsubs.push(F.onSnapshot(F.doc(db, "info", "assoc"), s => { info = s.exists() ? s.data() : {}; renderInfo(); renderPostCost(); }, () => {}));
   unsubs.push(F.onSnapshot(F.doc(db, "info", "call"), s => { callUrl = s.exists() ? String(s.data().url || "") : ""; }, () => {}));
   unsubs.push(F.onSnapshot(F.query(F.collection(db, "chat"), F.orderBy("ts", "desc"), F.limit(300)), { includeMetadataChanges: true }, s => {
     chatMsgs = s.docs.map(x => Object.assign({ id: x.id, pending: x.metadata.hasPendingWrites }, x.data())).reverse(); renderChat();
@@ -203,7 +203,7 @@ function closeDlg(bg) { bg.classList.remove("on"); if (bg.id === "dVid") { const
 document.querySelectorAll(".dlg-bg").forEach(bg => bg.addEventListener("click", e => { if (e.target === bg || e.target.hasAttribute("data-close")) closeDlg(bg); }));
 document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".dlg-bg.on").forEach(closeDlg); });
 let confirmFn = null;
-function confirmBox(title, txt, fn) { $("#confT").textContent = title; $("#confTxt").textContent = txt; $("#confMsg").textContent = ""; confirmFn = fn; openDlg("#dConf"); }
+function confirmBox(title, txt, fn, okLabel) { $("#confOk").textContent = okLabel || "Elimina"; $("#confOk").classList.toggle("danger", !okLabel); $("#confOk").classList.toggle("pri", !!okLabel); $("#confT").textContent = title; $("#confTxt").textContent = txt; $("#confMsg").textContent = ""; confirmFn = fn; openDlg("#dConf"); }
 $("#confOk").onclick = async () => { const b = $("#confOk"); b.disabled = true; try { await confirmFn(); closeDlg($("#dConf")); } catch (e) { $("#confMsg").textContent = errMsg(e); $("#confMsg").className = "msg err"; } b.disabled = false; };
 $("#role").onclick = () => { $("#meTxt").textContent = me ? me.name + " · " + me.email + " · " + (canEdit ? "Amministratore" : "Socio") : ""; openDlg("#dMe"); };
 $("#logout").onclick = async () => { closeDlg($("#dMe")); if (me) await F.deleteDoc(F.doc(db, "presence", me.id)).catch(() => {}); A.signOut(auth); };
@@ -253,21 +253,22 @@ function renderList() {
 }
 $("#q").addEventListener("input", renderList); $("#fStato").addEventListener("change", renderList);
 CATS.forEach(([k, l]) => { const o = el("option", null, l); o.value = k; $("#catSel").append(o); });
-function openDoc(d) {
+function openDoc(d, preset) {
   editing = d || null; const f = $("#docForm"); f.reset();
-  $("#dDocT").textContent = d ? "Modifica documento" : "Nuovo documento"; $("#docMsg").textContent = ""; $("#docMsg").className = "msg";
+  $("#dDocT").textContent = d ? "Modifica documento" : preset === "media" ? "Nuovo video" : "Nuovo documento"; $("#docMsg").textContent = ""; $("#docMsg").className = "msg";
   if (d) ["title", "code", "version", "cat", "status", "date", "drive", "note"].forEach(k => { if (f.elements[k]) f.elements[k].value = d[k] || ""; });
-  else { f.elements.cat.value = cat || "fond"; f.elements.status.value = "bozza"; f.elements.date.value = today(); }
+  else { f.elements.cat.value = preset || cat || "fond"; f.elements.status.value = preset === "media" ? "definitivo" : "bozza"; f.elements.date.value = today(); }
   $("#fileNow").textContent = d && d.fileUrl ? "File caricato: " + (d.fileName || typeLabel(d)) + (STORAGE_ENABLED ? " — scegline uno nuovo solo per sostituirlo." : "") : "";
   openDlg("#dDoc");
 }
 $("#addBtn").onclick = () => openDoc(null);
+$("#addVid").onclick = () => openDoc(null, "media");
 $("#docForm").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, msg = $("#docMsg"), btn = $("#docSave");
   const drive = f.elements.drive.value.trim();
   if (drive && !/^https:\/\//i.test(drive)) { msg.textContent = "Il link deve iniziare con https://"; msg.className = "msg err"; return; }
   const file = STORAGE_ENABLED ? f.elements.file.files[0] : null;
-  if (file && file.size > 20 * 1024 * 1024) { msg.textContent = "Il file supera i 20 MB: caricalo su Drive e incolla il link."; msg.className = "msg err"; return; }
+  if (file && file.size > MAX_FILE) { msg.textContent = "Il file supera i 2 GB: caricalo su Drive e incolla il link."; msg.className = "msg err"; return; }
   btn.disabled = true; msg.className = "msg";
   const data = { title: f.elements.title.value.trim(), code: f.elements.code.value.trim(), version: f.elements.version.value.trim(), cat: f.elements.cat.value, status: f.elements.status.value, date: f.elements.date.value, drive, note: f.elements.note.value.trim(), updated: new Date().toISOString(), by: me.email };
   if (editing) ["fileUrl", "filePath", "ctype", "fileName", "order"].forEach(k => { if (editing[k] != null) data[k] = editing[k]; });
@@ -276,9 +277,9 @@ $("#docForm").addEventListener("submit", async e => {
     if (file) {
       const st = await getStorage(); msg.textContent = "Caricamento del file… 0%";
       const path = "archivio/" + ref.id + "/" + Date.now() + "-" + file.name.replace(/[^\w.\-]+/g, "_");
-      const task = storageMod.uploadBytesResumable(storageMod.ref(st, path), file, { contentType: file.type });
-      await new Promise((ok, ko) => task.on("state_changed", s => { msg.textContent = "Caricamento del file… " + Math.round(s.bytesTransferred / s.totalBytes * 100) + "%"; }, ko, ok));
-      data.fileUrl = await storageMod.getDownloadURL(task.snapshot.ref); data.filePath = path; data.ctype = file.type; data.fileName = file.name;
+      const task = storageMod.uploadBytesResumable(storageMod.ref(st, path), file, { contentType: file.type || "application/octet-stream" });
+      await new Promise((ok, ko) => task.on("state_changed", s => { msg.textContent = "Caricamento del file… " + Math.floor(s.bytesTransferred / s.totalBytes * 100) + "% di " + fmtSize(s.totalBytes) + " · tieni l'app aperta"; }, ko, ok));
+      data.fileUrl = await storageMod.getDownloadURL(task.snapshot.ref); data.filePath = path; data.ctype = file.type || "application/octet-stream"; data.fileName = file.name; data.size = file.size;
       if (editing && editing.filePath) storageMod.deleteObject(storageMod.ref(st, editing.filePath)).catch(() => {});
     }
     msg.textContent = "Salvataggio…";
@@ -300,7 +301,7 @@ function renderMedia() {
   items.forEach(d => {
     const w = el("div", "reel card");
     const fu = safeHttps(d.fileUrl);
-    if (fu && isVideo(d)) { const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.preload = "metadata"; v.src = fu; w.append(v); }
+    if (fu && isVideo(d)) { const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.preload = "metadata"; v.src = fu + "#t=0.1"; w.append(v); }
     const t = el("div"); t.append(el("div", "eyebrow", CATMAP[d.cat] || ""), el("h2", null, d.title));
     const m = el("p", null, [d.version, fmtDate(d.date)].filter(Boolean).join(" · ")); m.style.color = "var(--muted)"; t.append(m);
     if (d.note) t.append(el("p", null, d.note));
@@ -1139,3 +1140,69 @@ $("#bellBtn").onclick = async () => {
   chatNote(p === "granted" ? "Notifiche attivate." : "Notifiche non attivate.");
 };
 bellState();
+
+
+/* ---------- aggiornamento dei dati dopo la costituzione (3 dicembre 2026) ---------- */
+// Corregge, una volta sola, i testi rimasti fermi a prima della firma dell'atto.
+// Tocca solo i campi che contengono ancora le diciture di allora: le modifiche fatte a mano restano.
+const has = (v, re) => re.test(String(v || ""));
+const POST_COST = [
+  { id: "atto-costitutivo", label: "Atto costitutivo → Firmato il 3/12/2026",
+    when: d => has(d.version, /da firmare/i) || has(d.note, /^Firma il 3 dicembre/i) || d.status !== "firmato",
+    patch: d => ({ status: "firmato", date: "2026-12-03", version: "firmato il 3/12/2026 · " + (String(d.version || "").replace(/da firmare\s*·?\s*/i, "").trim() || "v5"),
+      note: "Firmato il 3 dicembre 2026 in Erice (TP), presso IB Consulting S.r.l. (via Cosenza 111); registrato all'Agenzia delle Entrate – U.T. Trapani il 4/12/2026, serie 3, n. 824. Consiglio Direttivo di 5: Caparotta Presidente, Barbano Vicepresidente, Marzano Tesoriere, Grammatico e Mazzeo Consiglieri." + (d.fileUrl ? "" : " Caricare la scansione dell'atto firmato con «Modifica».") }) },
+  { id: "statuto", label: "Statuto → Firmato con l'atto",
+    when: d => has(d.note, /da sottoscrivere/i) || d.status !== "firmato",
+    patch: d => ({ status: "firmato", date: "2026-12-03", version: "sottoscritto il 3/12/2026 · v3",
+      note: "Allegato A all'atto costitutivo, sottoscritto il 3 dicembre 2026 e registrato con l'atto (U.T. Trapani, 4/12/2026, serie 3, n. 824). Art. 13: Vicepresidente e Tesoriere eletti dal Direttivo; Segretario facoltativo." }) },
+  { id: "pacchetto-stampa", label: "Pacchetto di costituzione → usato per la firma",
+    when: d => !has(d.note, /firma del 3 dicembre/i),
+    patch: () => ({ note: "Atto + Statuto + Allegato B in un unico PDF, stampato per la firma del 3 dicembre 2026. Contiene documenti d'identità: solo su Drive." }) },
+  { id: "pratica-ade", label: "Pratica Agenzia delle Entrate → completata",
+    when: d => has(d.note, /Promemoria per il 4\/12/i),
+    patch: () => ({ version: "completata", note: "Pratica completata il 4/12/2026 all'U.T. di Trapani: codice fiscale 93095750811 attribuito e partita IVA aperta (AA7/10); atto e statuto registrati (serie 3, n. 824) con Modello 69 e F24 codice 1550 da 200 €." }) },
+  { id: "tessere-2026", label: "Tessere dei fondatori → consegnate",
+    when: d => !has(d.note, /consegnate/i),
+    patch: d => ({ note: "Stampate e consegnate ai 7 soci fondatori. " + String(d.note || "") }) },
+  { id: "reel-9x16", label: "Reel di presentazione → pubblicato",
+    when: d => has(d.note, /Da pubblicare dopo la firma/i),
+    patch: d => ({ note: String(d.note || "").replace(/Da pubblicare dopo la firma dell'atto\.?/i, "Pubblicato dopo la firma dell'atto.")
+      .replace(/Manca il link Drive al video: aggiungerlo con «Modifica»\.?/i, d.fileUrl || d.drive ? "" : "Manca il video: caricalo con «Modifica» oppure incolla il link Drive.").trim() }) }
+];
+function postCostInfo() {
+  const p = {};
+  if (has(info.denominazione, /APS\s*ETS/i)) p.denominazione = String(info.denominazione).replace(/\s*[–-]\s*APS\s*ETS\s*$/i, "").replace(/\s*APS\s*ETS\s*$/i, "");
+  if (!info.costituzione) p.costituzione = "3 dicembre 2026";
+  if (!info.luogo) p.luogo = "Erice (TP), presso IB Consulting S.r.l.";
+  if (!info.cf) p.cf = "93095750811";
+  if (!info.piva) p.piva = "Aperta il 4/12/2026 (numero da inserire)";
+  if (!info.email) p.email = "info@dedaloaps.com · PEC info@pec.dedaloaps.com";
+  if (!info.runts) p.runts = "Non ancora presentata (fino all'iscrizione il nome non usa la sigla APS ETS)";
+  return p;
+}
+function postCostTodo() {
+  const list = POST_COST.map(x => ({ x, d: docs.find(d => d.id === x.id) })).filter(o => o.d && o.x.when(o.d));
+  const ip = postCostInfo();
+  return { list, ip };
+}
+function renderPostCost() {
+  const box = $("#postCost"); if (!box) return; box.textContent = "";
+  if (!canEdit || !docs.length) return;
+  const { list, ip } = postCostTodo();
+  if (!list.length && !Object.keys(ip).length) return;
+  const n = el("div", "note-box");
+  n.append(document.createTextNode("L'associazione è costituita (3 dicembre 2026), ma " + (list.length + (Object.keys(ip).length ? 1 : 0)) + " schede sono ancora ferme a prima della firma. "));
+  const b = el("button", "btn sm pri", "Aggiorna ora");
+  b.onclick = () => {
+    const righe = list.map(o => "• " + o.x.label);
+    if (Object.keys(ip).length) righe.push("• Scheda Associazione: " + Object.keys(ip).map(k => (INFO_FIELDS.find(f => f[0] === k) || [k, k])[1]).join(", "));
+    confirmBox("Aggiornare i dati dopo la costituzione?", righe.join("\n"), async () => {
+      const batch = F.writeBatch(db), now = new Date().toISOString();
+      list.forEach(o => batch.set(F.doc(db, "docs", o.d.id), Object.assign(o.x.patch(o.d), { updated: now, by: me.email }), { merge: true }));
+      if (Object.keys(ip).length) batch.set(F.doc(db, "info", "assoc"), ip, { merge: true });
+      await batch.commit();
+      note("Dati aggiornati.");
+    }, "Aggiorna");
+  };
+  n.append(b); box.append(n);
+}
