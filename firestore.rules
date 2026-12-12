@@ -38,8 +38,10 @@ service cloud.firestore {
       allow read: if member();
       allow create: if member()
         && request.resource.data.by == request.auth.uid
-        && request.resource.data.kind in ['msg', 'call']
-        && (request.resource.data.kind == 'call' || (request.resource.data.text is string && request.resource.data.text.size() <= 2000));
+        && request.resource.data.kind in ['msg', 'call', 'file']
+        && (request.resource.data.kind == 'call'
+            || (request.resource.data.kind == 'file' && request.resource.data.fileUrl is string && request.resource.data.fileName is string)
+            || (request.resource.data.text is string && request.resource.data.text.size() <= 2000));
       allow delete: if member() && (resource.data.by == request.auth.uid || admin());
       allow update: if false;
     }

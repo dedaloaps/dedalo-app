@@ -1,0 +1,30 @@
+rules_version = '2';
+// Regole di Cloud Storage per Dedalo (Console Firebase › Storage › Regole › incolla › Pubblica).
+// L'email del Presidente DEVE essere la stessa di config.js e firestore.rules.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function email() { return request.auth.token.email.lower(); }
+    function socio() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && firestore.exists(/databases/(default)/documents/members/$(email()));
+    }
+    function admin() {
+      return socio() && (email() == 'dario-trainer@tiscali.it'
+        || firestore.get(/databases/(default)/documents/members/$(email())).data.role == 'admin');
+    }
+
+    // File dell'Archivio: li gestiscono gli amministratori (max 20 MB)
+    match /archivio/{docId}/{file} {
+      allow read: if socio();
+      allow create, update: if admin() && request.resource.size < 20 * 1024 * 1024;
+      allow delete: if admin();
+    }
+
+    // File della chat: ogni socio carica nella propria cartella, originali fino a 2 GB, qualsiasi tipo
+    match /chat/{uid}/{msgId}/{file} {
+      allow read: if socio();
+      allow create: if socio() && request.auth.uid == uid && request.resource.size <= 2 * 1024 * 1024 * 1024;
+      allow delete: if (socio() && request.auth.uid == uid) || admin();
+    }
+  }
+}

@@ -112,7 +112,7 @@ let me = null, canEdit = false, docs = [], info = {}, cat = "", editing = null, 
 
 A.onAuthStateChanged(auth, u => {
   unsubs.forEach(f => { try { f(); } catch (_) {} }); unsubs = []; clearInterval(presenceTimer);
-  if (!u) { me = null; mode = "login"; gate([loginForm()]); return; }
+  if (!u) { me = null; mode = "login"; try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (_) {} gate([loginForm()]); return; }
   if (!u.emailVerified) { gate([verifyScreen(u)]); return; }
   start(u);
 });
@@ -150,6 +150,7 @@ function listen() {
   unsubs.push(F.onSnapshot(F.doc(db, "info", "call"), s => { callUrl = s.exists() ? String(s.data().url || "") : ""; }, () => {}));
   unsubs.push(F.onSnapshot(F.query(F.collection(db, "chat"), F.orderBy("ts", "desc"), F.limit(300)), { includeMetadataChanges: true }, s => {
     chatMsgs = s.docs.map(x => Object.assign({ id: x.id, pending: x.metadata.hasPendingWrites }, x.data())).reverse(); renderChat();
+    if (!s.metadata.fromCache) notifyNew(); updateUnread();
   }, () => { $("#msgs").textContent = ""; $("#msgs").append(el("div", "day", "Chat non disponibile in questo momento.")); }));
   unsubs.push(F.onSnapshot(F.collection(db, "presence"), s => { presence = s.docs.map(x => Object.assign({ id: x.id }, x.data())); renderOnline(); }, () => {}));
   listenCampo();
@@ -162,7 +163,7 @@ function beat(typing) {
   if (!me || document.hidden) return;
   F.setDoc(F.doc(db, "presence", me.id), { name: me.name, seen: Date.now(), typing: typing || null }).catch(() => {});
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); updateUnread(); });
 function note(t) {
   const b = $("#loadNote"); b.textContent = "";
   if (t) b.append(el("div", "note-box", t));
@@ -189,7 +190,12 @@ document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("cl
   scrollTo({ top: 0 });
   if (b.dataset.tab === "chat") { const m = $("#msgs"); m.scrollTop = m.scrollHeight; }
   if (b.dataset.tab === "campo" && sub === "pts") drawMap();
+  updateUnread();
 }));
+const tabOn = t => document.querySelector('nav.tabs button[data-tab="' + t + '"]').getAttribute("aria-selected") === "true";
+const openTab = t => { const b = document.querySelector('nav.tabs button[data-tab="' + t + '"]'); if (b && !tabOn(t)) b.click(); };
+if (location.hash === "#chat") openTab("chat");
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.open === "chat") openTab("chat"); });
 
 /* ---------- dialoghi ---------- */
 const openDlg = id => $(id).classList.add("on");
@@ -933,9 +939,10 @@ function renderChat() {
     const b = el("div", "bub" + (mine ? " me" : "") + (m.pending ? " pend" : ""));
     if (cont) b.style.marginTop = "-1px";
     if (!mine && !cont) { const w = el("div", "who", name); w.style.color = colorFor(m.by); b.append(w); }
-    b.append(document.createTextNode(String(m.text || "")));
+    if (m.kind === "file") { b.classList.add("file"); b.append(fileBody(m)); if (m.text) b.append(el("div", "cap", String(m.text))); }
+    else b.append(document.createTextNode(String(m.text || "")));
     const tm = el("div", "tm", (m.pending ? "in invio · " : "") + timeFmt.format(new Date(ts)));
-    if (mine || canEdit) { const d = el("button", "del", "elimina"); d.onclick = () => F.deleteDoc(F.doc(db, "chat", m.id)).catch(() => chatNote("Non è stato possibile eliminare il messaggio.")); tm.append(d); }
+    if (mine || canEdit) { const d = el("button", "del", "elimina"); d.onclick = () => (m.kind === "file" ? confirmBox("Eliminare il file?", "«" + (m.fileName || "file") + "» verrà tolto dalla chat per tutti.", () => delChatFile(m)) : F.deleteDoc(F.doc(db, "chat", m.id)).catch(() => chatNote("Non è stato possibile eliminare il messaggio."))); tm.append(d); }
     b.append(tm); box.append(b); lastBy = m.by; lastTs = ts;
   });
   const lastId = (chatMsgs.at(-1) || {}).id;
@@ -977,3 +984,158 @@ $("#callGo").addEventListener("click", e => {
   if (canEdit && url !== callUrl) F.setDoc(F.doc(db, "info", "call"), { url }).catch(() => {});
   if (me) F.addDoc(F.collection(db, "chat"), { by: me.id, name: me.name, ts: Date.now(), kind: "call", url }).catch(() => {});
 });
+
+
+/* ---------- file nella chat (originali, nessuna compressione) ---------- */
+const MAX_FILE = 2 * 1024 * 1024 * 1024; // 2 GB, uguale a storage.rules
+function fmtSize(n) { n = Number(n) || 0; const u = ["byte", "KB", "MB", "GB"]; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (i ? n.toLocaleString("it-IT", { maximumFractionDigits: n < 10 ? 1 : 0 }) : n) + " " + u[i]; }
+function extOf(name) { const m = /\.([a-z0-9]{1,5})$/i.exec(name || ""); return m ? m[1].toUpperCase() : "FILE"; }
+function fileBody(m) {
+  const w = el("div"), url = safeHttps(m.fileUrl), t = String(m.ctype || "").toLowerCase();
+  if (!url) { w.append(el("div", "fcard", "File non disponibile")); return w; }
+  const links = el("div", "flinks");
+  const lk = (txt, dl) => { const a = el("a", null, txt); a.href = url; a.target = "_blank"; a.rel = "noopener"; if (dl) a.download = m.fileName || ""; return a; };
+  if (t.startsWith("image/")) {
+    const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.title = "Apri l'originale";
+    const img = el("img", "pic"); img.loading = "lazy"; img.alt = m.fileName || "immagine"; img.src = safeHttps(m.thumbUrl) || url;
+    if (m.w && m.h) img.style.aspectRatio = m.w + " / " + m.h;
+    a.append(img); w.append(a);
+    links.append(lk("Originale · " + fmtSize(m.size)), lk("Scarica", true)); w.append(links);
+  } else if (t.startsWith("video/")) {
+    const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.preload = "metadata"; v.src = url; w.append(v);
+    links.append(el("span", null, (m.fileName || "video") + " · " + fmtSize(m.size)), lk("Scarica", true)); w.append(links);
+  } else if (t.startsWith("audio/")) {
+    const au = document.createElement("audio"); au.controls = true; au.preload = "metadata"; au.src = url; w.append(au);
+    links.append(el("span", null, fmtSize(m.size)), lk("Scarica", true)); w.append(links);
+  } else {
+    const a = el("a", "fcard"); a.href = url; a.target = "_blank"; a.rel = "noopener";
+    a.append(el("div", "fi", extOf(m.fileName)));
+    const tx = el("div"); tx.append(el("div", "fn", m.fileName || "file"), el("small", null, fmtSize(m.size) + " · tocca per aprire")); a.append(tx);
+    w.append(a);
+  }
+  return w;
+}
+async function delChatFile(m) {
+  await F.deleteDoc(F.doc(db, "chat", m.id));
+  const st = await getStorage();
+  if (st) [m.filePath, m.thumbPath].filter(Boolean).forEach(p => storageMod.deleteObject(storageMod.ref(st, p)).catch(() => {}));
+}
+// Anteprima leggera solo per mostrare la foto in chat: l'ORIGINALE viene caricato intatto, byte per byte.
+async function makeThumb(file) {
+  if (!/^image\/(jpeg|png|webp|heic|heif|avif|bmp)$/i.test(file.type) || file.size < 400 * 1024) return null;
+  try {
+    let src, w, h;
+    if (window.createImageBitmap) { src = await createImageBitmap(file, { imageOrientation: "from-image" }); w = src.width; h = src.height; }
+    else { src = new Image(); const u = URL.createObjectURL(file); src.src = u; await src.decode(); URL.revokeObjectURL(u); w = src.naturalWidth; h = src.naturalHeight; }
+    const k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement("canvas");
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); if (src.close) src.close();
+    const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.85));
+    return blob ? { blob, w, h } : null;
+  } catch (_) { return null; }
+}
+const active = new Set();
+addEventListener("beforeunload", e => { if (active.size) { e.preventDefault(); e.returnValue = ""; } });
+function upRow(file) {
+  const box = $("#uploads"); box.hidden = false;
+  const r = el("div", "up"), n = el("div", "n", file.name), right = el("div"), s = el("span", "s", "in coda"), x = el("button", null, "annulla"), bar = el("div", "bar"), i = el("i");
+  x.type = "button"; right.append(s, x); bar.append(i); r.append(n, right, bar); box.append(r);
+  const done = () => { r.remove(); box.hidden = !box.children.length; };
+  return { r, s, x, i, done };
+}
+async function sendFile(file) {
+  const ui = upRow(file);
+  if (!STORAGE_ENABLED) { ui.r.classList.add("err"); ui.s.textContent = "invio file non attivo (vedi LEGGIMI)"; ui.x.textContent = "chiudi"; ui.x.onclick = ui.done; return; }
+  if (file.size > MAX_FILE) { ui.r.classList.add("err"); ui.s.textContent = "oltre 2 GB: usa Drive"; ui.x.textContent = "chiudi"; ui.x.onclick = ui.done; return; }
+  let task = null, cancelled = false;
+  ui.x.onclick = () => { cancelled = true; if (task) task.cancel(); ui.done(); };
+  active.add(ui);
+  try {
+    const st = await getStorage(), ref = F.doc(F.collection(db, "chat"));
+    const base = "chat/" + me.id + "/" + ref.id + "/";
+    const safe = file.name.replace(/[^\w.\-]+/g, "_").slice(-120) || "file";
+    const ctype = file.type || "application/octet-stream";
+    const data = { by: me.id, name: me.name, kind: "file", fileName: file.name, size: file.size, ctype };
+    ui.s.textContent = "preparazione…";
+    const th = await makeThumb(file);
+    if (cancelled) return;
+    if (th) {
+      const tp = base + "anteprima.jpg";
+      await storageMod.uploadBytes(storageMod.ref(st, tp), th.blob, { contentType: "image/jpeg" });
+      data.thumbUrl = await storageMod.getDownloadURL(storageMod.ref(st, tp)); data.thumbPath = tp; data.w = th.w; data.h = th.h;
+    }
+    if (cancelled) return;
+    const path = base + safe;
+    task = storageMod.uploadBytesResumable(storageMod.ref(st, path), file, {
+      contentType: ctype, contentDisposition: "inline; filename*=UTF-8''" + encodeURIComponent(file.name)
+    });
+    await new Promise((ok, ko) => task.on("state_changed", s => {
+      const p = s.totalBytes ? s.bytesTransferred / s.totalBytes : 0;
+      ui.i.style.width = (p * 100).toFixed(1) + "%";
+      ui.s.textContent = Math.floor(p * 100) + "% di " + fmtSize(s.totalBytes) + (s.state === "paused" ? " · in pausa" : "");
+    }, ko, ok));
+    data.fileUrl = await storageMod.getDownloadURL(task.snapshot.ref); data.filePath = path; data.ts = Date.now();
+    ui.s.textContent = "invio…";
+    await F.setDoc(ref, data);
+    ui.done();
+  } catch (err) {
+    if (cancelled || (err && err.code === "storage/canceled")) return;
+    ui.r.classList.add("err");
+    ui.s.textContent = err && err.code === "storage/unauthorized" ? "non autorizzato (regole Storage)" : err && err.code === "storage/quota-exceeded" ? "spazio esaurito" : "non inviato: " + errMsg(err);
+    ui.x.textContent = "riprova"; ui.x.onclick = () => { ui.done(); sendFile(file); };
+  } finally { active.delete(ui); }
+}
+function sendFiles(list) { if (!me) return; Array.from(list || []).forEach(f => sendFile(f)); }
+$("#attBtn").onclick = () => $("#attIn").click();
+$("#attIn").addEventListener("change", e => { sendFiles(e.target.files); e.target.value = ""; });
+const cw = $(".chatwrap");
+cw.addEventListener("dragover", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { e.preventDefault(); cw.classList.add("drop"); } });
+cw.addEventListener("dragleave", e => { if (e.target === cw || !cw.contains(e.relatedTarget)) cw.classList.remove("drop"); });
+cw.addEventListener("drop", e => { e.preventDefault(); cw.classList.remove("drop"); sendFiles(e.dataTransfer.files); });
+msgIn.addEventListener("paste", e => { const f = e.clipboardData && e.clipboardData.files; if (f && f.length) { e.preventDefault(); sendFiles(f); } });
+
+/* ---------- messaggi non letti: badge sull'icona dell'app e notifiche ---------- */
+const readKey = () => "dedalo-lastread-" + (me ? me.id : "");
+let lastRead = 0, notifiedUpTo = Date.now();
+function getRead() { try { return Number(localStorage.getItem(readKey())) || 0; } catch (_) { return lastRead; } }
+function setRead(ts) { lastRead = ts; try { localStorage.setItem(readKey(), String(ts)); } catch (_) {} }
+function updateUnread() {
+  if (!me) return;
+  const latest = chatMsgs.reduce((a, m) => Math.max(a, Number(m.ts) || 0), 0);
+  let read = getRead();
+  if (!read && latest) { setRead(latest); read = latest; } // primo avvio: non segnare tutto lo storico come nuovo
+  if (!document.hidden && tabOn("chat") && latest > read) { setRead(latest); read = latest; }
+  const n = chatMsgs.filter(m => m.by !== me.id && (Number(m.ts) || 0) > read).length;
+  const c = $("#chatCnt"); c.textContent = n > 99 ? "99+" : String(n); c.hidden = !n;
+  document.title = (n ? "(" + n + ") " : "") + "Dedalo · Archivio riservato";
+  try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (_) {}
+  if (!n && navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(r => r.getNotifications({ tag: "dedalo-chat" })).then(l => l.forEach(x => x.close())).catch(() => {});
+}
+const canNotify = () => "Notification" in window && Notification.permission === "granted";
+function notifyNew() {
+  if (!me) return;
+  const fresh = chatMsgs.filter(m => m.by !== me.id && !m.pending && (Number(m.ts) || 0) > notifiedUpTo);
+  if (!fresh.length) return;
+  notifiedUpTo = Math.max(...fresh.map(m => Number(m.ts) || 0));
+  if (!canNotify() || (!document.hidden && tabOn("chat"))) return;
+  const m = fresh.at(-1), unread = chatMsgs.filter(x => x.by !== me.id && (Number(x.ts) || 0) > getRead()).length;
+  const body = m.kind === "file" ? "📎 " + (m.fileName || "File") : m.kind === "call" ? "Ha avviato una videochiamata" : String(m.text || "").slice(0, 180);
+  const title = (m.name || "Socio") + (unread > 1 ? " · " + unread + " messaggi nuovi" : "");
+  const opt = { body, tag: "dedalo-chat", renotify: true, icon: "icon-192.png", badge: "seal-96.png", data: { open: "chat", url: "./#chat" } };
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opt)).catch(() => {});
+  else try { const nt = new Notification(title, opt); nt.onclick = () => { focus(); openTab("chat"); nt.close(); }; } catch (_) {}
+}
+function bellState() {
+  const b = $("#bellBtn"), ok = canNotify();
+  b.classList.toggle("on", ok); b.title = ok ? "Notifiche attive" : "Attiva le notifiche";
+  b.hidden = !("Notification" in window) && !(iOS && !standalone);
+}
+$("#bellBtn").onclick = async () => {
+  if (!("Notification" in window)) { chatNote(iOS && !standalone ? "Su iPhone le notifiche e il numero sull'icona funzionano solo nell'app installata: Condividi → Aggiungi alla schermata Home." : "Questo browser non supporta le notifiche."); return; }
+  if (Notification.permission === "denied") { chatNote("Le notifiche sono bloccate: riattivale da Impostazioni → Notifiche → Dedalo (iPhone) o dalle impostazioni del sito (Android/computer)."); return; }
+  if (canNotify()) { chatNote("Notifiche attive: vedrai il numero dei messaggi non letti sull'icona di Dedalo."); return; }
+  const p = await Notification.requestPermission().catch(() => "default");
+  bellState(); updateUnread();
+  chatNote(p === "granted" ? "Notifiche attivate." : "Notifiche non attivate.");
+};
+bellState();
