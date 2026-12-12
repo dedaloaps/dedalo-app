@@ -1,0 +1,30 @@
+{
+ "rilievi": [
+  {
+   "id": "levanzo-cala-minnola",
+   "title": "Relitto romano di Cala Minnola",
+   "place": "Levanzo (Favignana, TP) · costa orientale, ~100 m da Punta Altarella",
+   "project": "thalassa",
+   "depth": "27–30 m",
+   "date": "2026",
+   "author": "Dario Caparotta (Dedalo · Thalassa)",
+   "glb": "https://dedaloaps.com/assets/3d/levanzo-nave.glb",
+   "poster": "https://dedaloaps.com/assets/3d/levanzo-nave.jpg",
+   "size": "3,7 MB",
+   "ref": { "lat": 37.99285, "lng": 12.35075, "what": "Riferimento: spiaggia di Cala Minnola (non è la posizione del relitto)" },
+   "paras": [
+    "Nave oneraria romana carica di vino, affondata intorno alla metà del I secolo a.C. (circa 60–41 a.C.) davanti a Cala Minnola. Il carico giace tra 27 e 30 m su un fondale in pendio con posidonia; l'area con reperti in superficie è di circa 750 m².",
+    "Il modello mostra una porzione dell'accumulo di anfore concrezionate: circa 5 × 3 m, misure indicative (scala non verificata con punti di controllo). Rilievo fotogrammetrico non invasivo.",
+    "Carico: circa 50 anfore vinarie Dressel 1B, ceramica a vernice nera di bordo, un ceppo d'ancora in piombo, pochi resti lignei e tubi di sentina. Lo scafo è quasi scomparso: secondo la Soprintendenza la nave, partita probabilmente dal Lazio meridionale, urtò una secca vicino alla costa e le anfore scivolarono lungo la scarpata.",
+    "Su un'anfora (recuperata nel 2005, inv. R.E. 5470, deposito Soprintendenza del Mare a Palermo) c'è il bollo PAPIA: famiglia di produttori ed esportatori di vino; ipotesi di attribuzione a Papia Terzia (Oliveri 2015).",
+    "Indagine 2005 della Soprintendenza del Mare (resp. Sebastiano Tusa) con ROV, side scan sonar e subacquei. Itinerario archeologico subacqueo videosorvegliato dal 2006. Vicino, a terra, l'antico impianto per la lavorazione del pesce di Cala Minnola."
+   ],
+   "rules": "Tutela: D.Lgs. 42/2004 (artt. 10 e 91) e ordinanza della Capitaneria di porto n. 64/2013. Immersione solo con diving center autorizzati dalla Soprintendenza del Mare. Nessun reperto si tocca o si sposta. La posizione esatta del relitto si registra in Campo › Punti GPS come «Solo Direttivo».",
+   "sources": [
+    ["Catalogo generale BB.CC., scheda sito Cala Minnola S0012", "https://sigecweb.beniculturali.it/sigec/item/print/ICCD15398739"],
+    ["Catalogo generale BB.CC., anfora Dressel 1B con bollo PAPIA", "https://sigecweb.beniculturali.it/sigec/item/print/ICCD15504270"],
+    ["Soprintendenza del Mare, guida agli itinerari subacquei", "https://www2.regione.sicilia.it/beniculturali/archeologiasottomarina/prod_editoriali/pubblicazioni_pdf/Guida%20Itinerari.pdf"]
+   ]
+  }
+ ]
+}

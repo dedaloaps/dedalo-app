@@ -1,0 +1,24 @@
+name: Allarme spedizioni
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: allarme
+  cancel-in-progress: false
+jobs:
+  controllo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Dipendenze
+        working-directory: scripts
+        run: npm install --no-audit --no-fund --silent
+      - name: Controllo allarmi
+        run: node scripts/allarme.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

@@ -18,4 +18,4 @@ export const OWNER_EMAIL = "dario-trainer@tiscali.it";
 
 // false = i file si collegano da Google Drive (gratis, piano Spark).
 // true  = si possono anche caricare file nell'app (richiede piano Blaze + Storage attivato).
-export const STORAGE_ENABLED = false;
+export const STORAGE_ENABLED = true;

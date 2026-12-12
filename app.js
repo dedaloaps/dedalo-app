@@ -108,7 +108,7 @@ function deniedScreen(u) {
 }
 
 /* ---------- stato ---------- */
-let me = null, canEdit = false, docs = [], info = {}, cat = "", editing = null, chatMsgs = [], callUrl = "", members = [], unsubs = [], presenceTimer = null, presence = [];
+let me = null, canEdit = false, docs = [], info = {}, cat = "", editing = null, chatMsgs = [], callUrl = "", members = [], fieldOp = false, enti = [], entiCat = "", entiEdit = null, unsubs = [], presenceTimer = null, presence = [];
 
 A.onAuthStateChanged(auth, u => {
   unsubs.forEach(f => { try { f(); } catch (_) {} }); unsubs = []; clearInterval(presenceTimer);
@@ -128,12 +128,13 @@ async function start(u) {
     try { await F.setDoc(F.doc(db, "members", email), mem); } catch (_) {}
   }
   if (!mem) { gate([deniedScreen(u)]); return; }
-  me = { id: u.uid, email, name: mem.name || email.split("@")[0], role: owner ? "admin" : (mem.role || "socio") };
-  canEdit = me.role === "admin";
+  me = { id: u.uid, email, name: mem.name || email.split("@")[0], role: owner ? "admin" : (mem.role || "socio"), field: !!mem.field };
+  canEdit = me.role === "admin"; fieldOp = canEdit || me.field;
   $("#gate").hidden = true; $("#app").hidden = false;
   $("#role").textContent = canEdit ? "Amministratore" : "Socio"; $("#role").classList.toggle("ed", canEdit);
-  $("#addBtn").hidden = $("#editInfo").hidden = $("#tabSoci").hidden = !canEdit;
+  $("#addBtn").hidden = $("#editInfo").hidden = $("#tabSoci").hidden = $("#addEnte").hidden = !canEdit;
   $("#fileLab").hidden = !STORAGE_ENABLED;
+  document.querySelectorAll(".fo").forEach(b => b.hidden = !fieldOp);
   listen();
 }
 
@@ -152,6 +153,9 @@ function listen() {
     if (!s.metadata.fromCache) notifyNew(); updateUnread();
   }, () => { $("#msgs").textContent = ""; $("#msgs").append(el("div", "day", "Chat non disponibile in questo momento.")); }));
   unsubs.push(F.onSnapshot(F.collection(db, "presence"), s => { presence = s.docs.map(x => Object.assign({ id: x.id }, x.data())); renderOnline(); }, () => {}));
+  listenCampo();
+  unsubs.push(F.onSnapshot(F.collection(db, "enti"), s => { enti = s.docs.map(x => Object.assign({ id: x.id }, x.data())); renderEnti(); },
+    e => { enti = []; renderEnti(errMsg(e)); }));
   if (canEdit) unsubs.push(F.onSnapshot(F.collection(db, "members"), s => { members = s.docs.map(x => Object.assign({ id: x.id }, x.data())); renderMembers(); }, () => {}));
   beat(); presenceTimer = setInterval(() => { beat(); renderOnline(); }, 30000);
 }
@@ -185,6 +189,7 @@ document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("cl
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === "p-" + b.dataset.tab));
   scrollTo({ top: 0 });
   if (b.dataset.tab === "chat") { const m = $("#msgs"); m.scrollTop = m.scrollHeight; }
+  if (b.dataset.tab === "campo" && sub === "pts") drawMap();
   updateUnread();
 }));
 const tabOn = t => document.querySelector('nav.tabs button[data-tab="' + t + '"]').getAttribute("aria-selected") === "true";
@@ -332,7 +337,7 @@ function renderMembers() {
   members.sort((a, b) => (a.role === "admin" ? 0 : 1) - (b.role === "admin" ? 0 : 1) || String(a.name).localeCompare(String(b.name)));
   if (!members.length) { box.append(el("div", "empty", "Nessun socio autorizzato.")); return; }
   members.forEach(m => {
-    const r = el("div", "mem"); const t = el("div"); t.append(el("b", null, m.name || m.id), el("small", null, m.id + " · " + (m.role === "admin" ? "Amministratore" : "Socio")));
+    const r = el("div", "mem"); const t = el("div"); t.append(el("b", null, m.name || m.id), el("small", null, m.id + " · " + (m.role === "admin" ? "Amministratore" : "Socio") + (m.field ? " · Operatore di campo" : "")));
     const act = el("div", "act"); act.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
     const e = el("button", "btn sm", "Modifica"); e.onclick = () => openMem(m); act.append(e);
     if (m.id !== lower(OWNER_EMAIL)) { const x = el("button", "btn sm danger", "Revoca"); x.onclick = () => confirmBox("Revocare l'accesso?", (m.name || m.id) + " non potrà più entrare nell'app.", () => F.deleteDoc(F.doc(db, "members", m.id))); act.append(x); }
@@ -343,15 +348,570 @@ function openMem(m) {
   const f = $("#memForm"); f.reset(); $("#memMsg").textContent = "";
   $("#dMemT").textContent = m ? "Modifica socio" : "Autorizza socio";
   f.elements.email.value = m ? m.id : ""; f.elements.email.readOnly = !!m;
-  f.elements.name.value = m ? m.name || "" : ""; f.elements.role.value = m ? m.role || "socio" : "socio";
+  f.elements.name.value = m ? m.name || "" : ""; f.elements.role.value = m ? m.role || "socio" : "socio"; f.elements.field.checked = !!(m && m.field);
   openDlg("#dMem");
 }
 $("#addMem").onclick = () => openMem(null);
 $("#memForm").onsubmit = async e => {
   e.preventDefault(); const f = e.target, email = lower(f.elements.email.value);
-  try { await F.setDoc(F.doc(db, "members", email), { email, name: f.elements.name.value.trim(), role: f.elements.role.value, added: new Date().toISOString(), by: me.email }); closeDlg($("#dMem")); }
+  try { await F.setDoc(F.doc(db, "members", email), { email, name: f.elements.name.value.trim(), role: f.elements.role.value, field: f.elements.field.checked, added: new Date().toISOString(), by: me.email }); closeDlg($("#dMem")); }
   catch (err) { $("#memMsg").textContent = errMsg(err); $("#memMsg").className = "msg err"; }
 };
+
+
+/* ---------- rubrica enti ---------- */
+const ENTI_CATS = [["locali", "Enti locali"], ["regione", "Soprintendenze e Regione"], ["stato", "Ministeri e organi dello Stato"], ["difesa", "Forze armate e Difesa"],
+  ["archivi", "Archivi e istituti italiani"], ["musei", "Musei"], ["esteri", "Archivi esteri"], ["partner", "Associazioni e partner"]];
+ENTI_CATS.forEach(([k, l]) => { const o = el("option", null, l); o.value = k; $("#enteCat").append(o); });
+const telHref = t => "tel:" + String(t).split("/")[0].split("(")[0].replace(/[^\d+]/g, "");
+function enteLine(k, v, href, cls) {
+  const r = el("div", "ln"); r.append(el("span", "k" + (cls ? " " + cls : ""), k));
+  if (href) { const a = el("a", null, v); a.href = href; if (href.startsWith("http")) { a.target = "_blank"; a.rel = "noopener"; } r.append(a); } else r.append(el("span", null, v));
+  return r;
+}
+function enteCard(x) {
+  const c = el("div", "card ente");
+  c.append(el("div", "t", x.name || "(senza nome)"));
+  if (x.office) c.append(el("div", "o", x.office));
+  if (x.address) c.append(enteLine("Indirizzo", x.address, "https://maps.google.com/?q=" + encodeURIComponent(x.address)));
+  if (x.phone) c.append(enteLine("Tel.", x.phone, telHref(x.phone)));
+  if (x.pec) c.append(enteLine("PEC", x.pec, "mailto:" + x.pec, "pec"));
+  if (x.email) c.append(enteLine("Email", x.email, "mailto:" + x.email));
+  const w = safeHttps(x.web); if (w) c.append(enteLine("Sito", w.replace(/^https:\/\/(www\.)?/i, "").replace(/\/$/, ""), w));
+  if (x.contact) c.append(enteLine("Referente", x.contact));
+  if (x.note) c.append(el("div", "nt", x.note));
+  c.append(x.verified ? el("div", "vf", "Verificato il " + fmtDate(x.verified) + (x.source ? " · fonte: " + x.source : "")) : el("div", "vf no", "Contatti non ancora verificati"));
+  const act = el("div", "act");
+  const cp = x.pec || x.email;
+  if (cp) { const b = el("button", "btn sm", "Copia " + (x.pec ? "PEC" : "email")); b.onclick = async () => { try { await navigator.clipboard.writeText(cp); b.textContent = "Copiata ✓"; } catch (_) { b.textContent = cp; } setTimeout(() => b.textContent = "Copia " + (x.pec ? "PEC" : "email"), 2000); }; act.append(b); }
+  if (canEdit) { const e = el("button", "btn sm", "Modifica"); e.onclick = () => openEnte(x); act.append(e); }
+  if (act.children.length) c.append(act);
+  return c;
+}
+function renderEnti(err) {
+  const nb = $("#entiNote"); nb.textContent = "";
+  if (err) nb.append(el("div", "note-box", "Rubrica non disponibile (" + err + "). Se sei amministratore, controlla che le regole Firestore includano la raccolta «enti»."));
+  if (canEdit && !err) {
+    const n = el("div", "note-box"); n.style.marginBottom = "14px";
+    n.append(document.createTextNode(enti.length ? "Puoi aggiungere le voci verificate mancanti dall'elenco ufficiale Dedalo (le schede già presenti non vengono toccate). " : "Rubrica vuota. Importa gli enti verificati finora (contatti controllati sui siti istituzionali, dicembre 2026). "));
+    const b = el("button", "btn sm pri", enti.length ? "Importa voci mancanti" : "Importa rubrica"); b.onclick = () => importEnti(b); n.append(b);
+    nb.append(n);
+  }
+  const chips = $("#entiChips"); chips.textContent = "";
+  const counts = {}; enti.forEach(x => counts[x.cat] = (counts[x.cat] || 0) + 1);
+  const mk = (k, l) => { const b = el("button", "chip", l); b.append(el("span", "n", String(k ? counts[k] || 0 : enti.length))); b.setAttribute("aria-pressed", entiCat === k ? "true" : "false"); b.onclick = () => { entiCat = k; renderEnti(err); }; chips.append(b); };
+  mk("", "Tutti"); ENTI_CATS.forEach(([k, l]) => { if (counts[k]) mk(k, l); });
+  const box = $("#entiList"); box.textContent = "";
+  const q = lower($("#qEnti").value);
+  const f = enti.filter(x => (!entiCat || x.cat === entiCat) && (!q || ["name", "office", "address", "phone", "pec", "email", "contact", "note"].some(k => lower(x[k]).includes(q))));
+  if (!enti.length) { box.append(el("div", "empty", "La rubrica è vuota.")); return; }
+  if (!f.length) { box.append(el("div", "empty", "Nessun ente corrisponde alla ricerca.")); return; }
+  ENTI_CATS.forEach(([k, l]) => {
+    const g = f.filter(x => (x.cat || "partner") === k); if (!g.length) return;
+    g.sort((a, b) => String(a.name).localeCompare(String(b.name), "it"));
+    const h = el("div", "cat-h"); h.append(el("h2", null, l), el("small", null, g.length + (g.length === 1 ? " ente" : " enti")));
+    const list = el("div", "enti"); g.forEach(x => list.append(enteCard(x))); box.append(h, list);
+  });
+}
+$("#qEnti").addEventListener("input", () => renderEnti());
+async function importEnti(btn) {
+  btn.disabled = true;
+  try {
+    const seed = await (await fetch("enti.json", { cache: "no-store" })).json();
+    const have = new Set(enti.map(x => x.id)), batch = F.writeBatch(db); let n = 0;
+    Object.entries(seed.enti).forEach(([id, d]) => { if (!have.has(id)) { batch.set(F.doc(db, "enti", id), Object.assign({}, d, { updated: new Date().toISOString(), by: me.email })); n++; } });
+    if (n) await batch.commit();
+    btn.textContent = n ? n + " enti importati ✓" : "Nessuna voce mancante";
+  } catch (e) { $("#entiNote").append(el("div", "msg err", "Importazione non riuscita: " + errMsg(e))); btn.disabled = false; }
+}
+const ENTE_KEYS = ["name", "cat", "office", "address", "phone", "contact", "pec", "email", "web", "note", "verified", "source"];
+function openEnte(x) {
+  entiEdit = x || null; const f = $("#enteForm"); f.reset();
+  $("#dEnteT").textContent = x ? "Modifica ente" : "Nuovo ente"; $("#enteMsg").textContent = ""; $("#enteMsg").className = "msg";
+  if (x) ENTE_KEYS.forEach(k => { f.elements[k].value = x[k] || ""; });
+  else { f.elements.cat.value = entiCat || "locali"; f.elements.verified.value = today(); }
+  $("#enteDel").hidden = !x;
+  openDlg("#dEnte");
+}
+$("#addEnte").onclick = () => openEnte(null);
+$("#enteForm").onsubmit = async e => {
+  e.preventDefault(); const f = e.target, d = {};
+  ENTE_KEYS.forEach(k => d[k] = f.elements[k].value.trim());
+  d.pec = lower(d.pec); d.email = d.email.trim();
+  if (d.web && !safeHttps(d.web)) { $("#enteMsg").textContent = "Il sito deve iniziare con https://"; $("#enteMsg").className = "msg err"; return; }
+  d.updated = new Date().toISOString(); d.by = me.email;
+  const id = entiEdit ? entiEdit.id : (lower(d.name).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "ente") + "-" + Date.now().toString(36);
+  try { await F.setDoc(F.doc(db, "enti", id), d); closeDlg($("#dEnte")); }
+  catch (err) { $("#enteMsg").textContent = errMsg(err); $("#enteMsg").className = "msg err"; }
+};
+$("#enteDel").onclick = () => { const x = entiEdit; if (!x) return; closeDlg($("#dEnte")); confirmBox("Eliminare l'ente?", "«" + (x.name || "") + "» verrà tolto dalla rubrica per tutti.", () => F.deleteDoc(F.doc(db, "enti", x.id))); };
+
+/* ---------- campo: spedizioni, allarme, punti GPS, foto ---------- */
+const PROJECTS = [["sotterranea", "Trapani Sotterranea"], ["thalassa", "Thalassa (relitti)"], ["icaro", "Icaro (drone)"], ["iapige", "Iapige (opere)"],
+  ["militari", "Strutture militari"], ["torri", "Torri e tonnare"], ["altro", "Altro"]];
+const PT_TYPES = { ingresso: ["Ingresso", "#E07A6A"], riferimento: ["Riferimento", "#6FA8DC"], struttura: ["Reperto / struttura", "#C9963A"], accesso: ["Accesso mare / decollo", "#5FB48B"], stimato: ["Stimato", "#A8B3BC"] };
+const PT_STATUS = { da_validare: "Da validare", validato: "Validato", scartato: "Scartato" };
+const EXP_STATUS = [["pianificata", "Pianificata"], ["approvata", "Approvata"], ["in_corso", "In corso"], ["rientrata", "Rientrata"], ["chiusa", "Relazione chiusa"]];
+const KIND_L = { ipogeo: "Ipogeo / cavità", edificio: "Edificio o struttura militare", immersione: "Immersione / apnea", drone: "Volo drone", altro: "Sopralluogo" };
+const COMMON = ["Persona di riferimento a terra avvisata, con orario di rientro", "Allarme Dedalo attivato all'ingresso nel sito", "Telefoni carichi e power bank", "Kit di primo soccorso e telo termico"];
+const CHECK = {
+  ipogeo: [...COMMON, "Previsioni meteo controllate (pioggia: rischio di allagamento)", "Mai da soli: almeno 2 persone dentro e 1 all'esterno", "Controllo dell'aria (rilevatore O2/CO/H2S) prima e durante", "Casco con luce frontale e 2 luci di riserva a testa", "Corde, ancoraggi e imbraghi controllati", "Autorizzazione del proprietario o dell'ente"],
+  edificio: [...COMMON, "Valutazione a vista di solai, scale e coperture", "Rischio amianto: mascherina FFP3, nessun materiale rimosso", "Ordigni o residuati bellici: non toccare, allontanarsi, chiamare il 112", "Casco, guanti e scarpe antinfortunistiche", "Autorizzazione del proprietario o dell'ente"],
+  immersione: [...COMMON, "Coppia definita, nessuno si immerge da solo", "Boa segna-sub", "Bollettino meteo-mare controllato", "Brevetti e certificati medici in corso di validità", "Assistenza in superficie (barca o da terra)", "Piano d'immersione condiviso (profondità, tempi)", "Ordinanze della Capitaneria verificate", "Ossigeno per il primo soccorso"],
+  drone: [...COMMON, "Zona verificata su D-Flight (restrizioni, NOTAM)", "Attestato pilota e registrazione operatore validi", "Assicurazione RC del drone", "Meteo e vento entro i limiti del mezzo", "Batterie cariche e controllate", "Osservatore presente", "Area di decollo sicura e delimitata"],
+  altro: [...COMMON, "Autorizzazione del proprietario o dell'ente", "Dispositivi di protezione adatti al luogo"]
+};
+const EQUIP = {
+  ipogeo: ["Casco con luce frontale", "Luci di riserva e batterie", "Imbrago, corde, moschettoni", "Rilevatore gas", "Guanti e mascherina FFP3", "GPS / telefono con app Dedalo", "Distanziometro e bussola", "Fotocamera", "Radio"],
+  edificio: ["Casco", "Guanti e scarpe antinfortunistiche", "Mascherina FFP3", "Torcia", "GPS / telefono con app Dedalo", "Distanziometro e metro", "Fotocamera"],
+  immersione: ["Attrezzatura da immersione/apnea controllata", "Boa segna-sub", "Computer subacqueo", "Fotocamera subacquea", "Ossigeno", "Muta adeguata", "Bandiera alfa"],
+  drone: ["Drone e radiocomando", "Batterie cariche", "Eliche di ricambio", "Tablet/telefono con app di volo", "Attestato e documenti", "Gilet ad alta visibilità", "Delimitazione area di decollo"],
+  altro: ["GPS / telefono con app Dedalo", "Fotocamera", "Torcia", "Acqua"]
+};
+let exps = [], pts = [], phs = [], pushKey = "", sub = "exp", fPrj = "", fPst = "", viewExp = null, ptEdit = null, armExp = null, armPos = null, map = null, mapLayer = null, alarmTimer = null, warned = {}, sounding = null, myAck = {}, trying = {};
+const prjName = k => (PROJECTS.find(p => p[0] === k) || [k, k || "—"])[1];
+const n6 = x => Number(x).toFixed(6);
+const osm = (lat, lng) => "https://www.openstreetmap.org/?mlat=" + lat + "&mlon=" + lng + "#map=18/" + lat + "/" + lng;
+const gmaps = (lat, lng) => "https://maps.google.com/?q=" + lat + "," + lng;
+const dt = ms => new Date(ms).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); };
+function utm(lat, lng) { // WGS84 → UTM
+  const a = 6378137, f = 1 / 298.257223563, k0 = 0.9996, e2 = f * (2 - f), ep2 = e2 / (1 - e2);
+  const zone = Math.floor((lng + 180) / 6) + 1, l0 = ((zone - 1) * 6 - 180 + 3) * Math.PI / 180, p = lat * Math.PI / 180, l = lng * Math.PI / 180;
+  const N = a / Math.sqrt(1 - e2 * Math.sin(p) ** 2), T = Math.tan(p) ** 2, C = ep2 * Math.cos(p) ** 2, A = Math.cos(p) * (l - l0);
+  const M = a * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * p - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * p) + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * p) - (35 * e2 ** 3 / 3072) * Math.sin(6 * p));
+  const E = k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T ** 2 + 72 * C - 58 * ep2) * A ** 5 / 120) + 500000;
+  let Nn = k0 * (M + N * Math.tan(p) * (A ** 2 / 2 + (5 - T + 9 * C + 4 * C ** 2) * A ** 4 / 24 + (61 - 58 * T + T ** 2 + 600 * C - 330 * ep2) * A ** 6 / 720)); if (lat < 0) Nn += 10000000;
+  return zone + (lat >= 0 ? "N" : "S") + " " + Math.round(E) + " E · " + Math.round(Nn) + " N";
+}
+function getPos() {
+  return new Promise((ok, ko) => {
+    if (!navigator.geolocation) return ko(new Error("Questo dispositivo non fornisce la posizione."));
+    navigator.geolocation.getCurrentPosition(p => ok({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy), alt: p.coords.altitude == null ? null : Math.round(p.coords.altitude), ts: Date.now() }),
+      e => ko(new Error(e.code === 1 ? "Permesso di posizione negato: abilitalo nelle impostazioni del telefono (Safari › Posizione)." : "Posizione non disponibile: riprova all'aperto.")),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+}
+const accTxt = p => "±" + p.acc + " m" + (p.acc > 15 ? " — precisione bassa, se puoi riprova all'aperto" : "");
+document.querySelectorAll(".prjSel").forEach(s => PROJECTS.forEach(([k, l]) => { const o = el("option", null, l); o.value = k; s.append(o); }));
+PROJECTS.forEach(([k, l]) => { const o = el("option", null, l); o.value = k; $("#fPrj").append(o); });
+document.querySelectorAll("#p-campo .seg button").forEach(b => b.onclick = () => {
+  sub = b.dataset.sub; document.querySelectorAll("#p-campo .seg button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("#p-campo .sub").forEach(x => x.classList.toggle("on", x.id === "s-" + sub));
+  if (sub === "pts") drawMap();
+  if (sub === "r3d") renderR3d();
+});
+$("#fPrj").onchange = e => { fPrj = e.target.value; renderPts(); };
+$("#fPst").onchange = e => { fPst = e.target.value; renderPts(); };
+
+function listenCampo() {
+  const sn = (c, fn) => unsubs.push(F.onSnapshot(F.collection(db, c), s => fn(s.docs.map(x => Object.assign({ id: x.id }, x.data()))), e => console.warn(c, e.code)));
+  sn("expeditions", a => { exps = a; renderExps(); fillSel(); checkAlarms(); if (viewExp) { const x = exps.find(e => e.id === viewExp); if (x && $("#dExpV").classList.contains("on")) renderExpView(x); } });
+  sn("points", a => { pts = a; renderPts(); fillSel(); });
+  sn("photos", a => { phs = a; renderPhs(); });
+  unsubs.push(F.onSnapshot(F.doc(db, "info", "push"), s => { pushKey = s.exists() ? String(s.data().publicKey || "") : ""; renderPush(); }, () => {}));
+  clearInterval(alarmTimer); alarmTimer = setInterval(checkAlarms, 1000);
+  renderPush();
+}
+function fillSel() {
+  document.querySelectorAll(".expSel").forEach(s => { const v = s.value; s.textContent = ""; s.append(el("option", null, "—")); s.options[0].value = "";
+    exps.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "")).forEach(x => { const o = el("option", null, (x.date ? fmtDate(x.date) + " · " : "") + x.title); o.value = x.id; s.append(o); }); s.value = v; });
+  document.querySelectorAll(".ptSel").forEach(s => { const v = s.value; s.textContent = ""; s.append(el("option", null, "—")); s.options[0].value = "";
+    pts.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "it")).forEach(x => { const o = el("option", null, x.name); o.value = x.id; s.append(o); }); s.value = v; });
+}
+
+/* --- notifiche push --- */
+function urlB64(b) { const p = "=".repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); }
+async function renderPush() {
+  const box = $("#pushBox"); if (!box) return; box.textContent = "";
+  const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const n = el("div", "note-box"); n.style.marginBottom = "14px";
+  if (!ok) { n.append(document.createTextNode(/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? "Per ricevere gli allarmi su iPhone installa l'app: Safari › Condividi › Aggiungi alla schermata Home, poi aprila dall'icona e torna qui." : "Questo browser non riceve notifiche: gli allarmi compariranno solo con l'app aperta.")); box.append(n); return; }
+  let subd = false; try { const r = await navigator.serviceWorker.ready; subd = !!(await r.pushManager.getSubscription()) && Notification.permission === "granted"; } catch (_) {}
+  if (subd) { n.append(document.createTextNode("🔔 Notifiche di allarme attive su questo telefono. ")); const t = el("button", "btn sm", "Prova"); t.onclick = () => navigator.serviceWorker.ready.then(r => r.showNotification("Dedalo · prova", { body: "Le notifiche di allarme funzionano.", icon: "icon-192.png", vibrate: [300, 100, 300] })); n.append(t); box.append(n); return; }
+  if (Notification.permission === "denied") { n.append(document.createTextNode("Notifiche bloccate: abilitale nelle impostazioni del telefono (Notifiche › Dedalo) per ricevere gli allarmi.")); box.append(n); return; }
+  if (!pushKey) { n.append(document.createTextNode("Notifiche di allarme: il servizio si attiva al primo avvio del controllo automatico (GitHub). Poi qui comparirà il pulsante «Attiva».")); box.append(n); return; }
+  n.append(document.createTextNode("Attiva le notifiche: se un socio in spedizione non disattiva l'allarme, il telefono ti avvisa anche con l'app chiusa. "));
+  const b = el("button", "btn sm pri", "🔔 Attiva notifiche"); b.onclick = () => subscribePush(b); n.append(b); box.append(n);
+}
+async function subscribePush(b) {
+  b.disabled = true;
+  try {
+    if (await Notification.requestPermission() !== "granted") throw new Error("permesso non concesso");
+    const r = await navigator.serviceWorker.ready;
+    let s = await r.pushManager.getSubscription();
+    if (!s) s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(pushKey) });
+    await F.setDoc(F.doc(db, "push_subs", me.id), { sub: JSON.parse(JSON.stringify(s)), email: me.email, name: me.name, ua: navigator.userAgent.slice(0, 160), ts: Date.now() });
+    renderPush();
+  } catch (e) { b.disabled = false; b.textContent = "Non riuscito: " + (e.message || errMsg(e)); }
+}
+
+/* --- spedizioni --- */
+function alarmBadge(a) {
+  if (!a || !a.state || a.state === "off" || a.state === "cleared") return null;
+  if (a.state === "triggered") return el("span", "badge trig", "Allarme scattato");
+  return el("span", "badge armed", "Allarme attivo · " + mmss(a.deadline - Date.now()));
+}
+function renderExps() {
+  const box = $("#expList"); box.textContent = "";
+  if (!exps.length) { box.append(el("div", "empty", fieldOp ? "Nessuna spedizione. Creane una con «+ Nuova spedizione»." : "Nessuna spedizione registrata.")); return; }
+  const list = el("div", "docs");
+  exps.slice().sort((a, b) => ((b.alarm || {}).state === "triggered") - ((a.alarm || {}).state === "triggered") || (b.date || "").localeCompare(a.date || "")).forEach(x => {
+    const r = el("div", "doc xp"); r.onclick = () => openExpView(x.id);
+    r.append(el("div", "ic", (KIND_L[x.kind] || "").slice(0, 3).toUpperCase()));
+    const mid = el("div"); mid.append(el("div", "t", x.title));
+    const m = el("div", "m"); if (x.date) m.append(el("span", null, fmtDate(x.date) + (x.time ? " · " + x.time : "")));
+    m.append(el("span", "pill", (EXP_STATUS.find(s => s[0] === x.status) || ["", x.status])[1]), el("span", null, prjName(x.project)));
+    const ab = alarmBadge(x.alarm); if (ab) { ab.dataset.alarm = x.id; m.append(ab); }
+    mid.append(m); if (x.leader) mid.append(el("div", "note", "Capospedizione: " + x.leader)); r.append(mid); list.append(r);
+  });
+  box.append(list);
+}
+$("#addExp").onclick = () => openExp(null);
+function openExp(x) {
+  const f = $("#expForm"); f.reset(); f.dataset.id = x ? x.id : ""; $("#expMsg").textContent = "";
+  $("#dExpT").textContent = x ? "Modifica spedizione" : "Nuova spedizione"; $("#expHint").hidden = !!x;
+  ["title", "project", "kind", "date", "time", "objective", "meet", "leader", "back", "people", "ground", "groundTel", "auth", "drive", "note"].forEach(k => { if (x) f.elements[k].value = x[k] || ""; });
+  if (!x) { f.elements.date.value = today(); f.elements.leader.value = me.name; f.elements.project.value = "militari"; }
+  f.elements.kind.disabled = !!x;
+  openDlg("#dExp");
+}
+$("#expForm").onsubmit = async e => {
+  e.preventDefault(); const f = e.target, d = {};
+  ["title", "project", "kind", "date", "time", "objective", "meet", "leader", "back", "people", "ground", "groundTel", "auth", "drive", "note"].forEach(k => d[k] = f.elements[k].value.trim());
+  if (d.drive && !safeHttps(d.drive)) { $("#expMsg").textContent = "Il link Drive deve iniziare con https://"; $("#expMsg").className = "msg err"; return; }
+  d.updated = Date.now();
+  try {
+    if (f.dataset.id) { delete d.kind; await F.updateDoc(F.doc(db, "expeditions", f.dataset.id), d); }
+    else {
+      Object.assign(d, { status: "pianificata", by: me.id, byName: me.name, created: Date.now(), alarm: { state: "off" }, report: "",
+        checklist: (CHECK[d.kind] || CHECK.altro).map(t => ({ t, done: false })), equip: (EQUIP[d.kind] || EQUIP.altro).map(t => ({ t, who: "", done: false })) });
+      await F.addDoc(F.collection(db, "expeditions"), d);
+    }
+    closeDlg($("#dExp"));
+  } catch (err) { $("#expMsg").textContent = errMsg(err); $("#expMsg").className = "msg err"; }
+};
+const upd = (id, d) => F.updateDoc(F.doc(db, "expeditions", id), d).catch(e => alert("Modifica non salvata: " + errMsg(e)));
+function openExpView(id) { viewExp = id; const x = exps.find(e => e.id === id); if (!x) return; renderExpView(x); openDlg("#dExpV"); }
+function kv(k, v, href) { if (!v) return null; const r = el("div", "ln"); r.style.cssText = "display:flex;gap:8px;font-size:14px;padding:2px 0;overflow-wrap:anywhere"; r.append(el("span", null, k)); r.firstChild.style.cssText = "flex:none;min-width:120px;color:var(--faint);font-size:12.5px";
+  if (href) { const a = el("a", null, v); a.href = href; if (/^https/.test(href)) { a.target = "_blank"; a.rel = "noopener"; } r.append(a); } else r.append(el("span", null, v)); return r; }
+function renderExpView(x) {
+  const box = $("#xv"), st = box.scrollTop; box.textContent = "";
+  const h = el("h2", null, x.title); h.id = "xvT"; box.append(h);
+  const m = el("div", "m"); m.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:13px";
+  m.append(el("span", "pill", (EXP_STATUS.find(s => s[0] === x.status) || ["", x.status])[1]), el("span", null, KIND_L[x.kind] || ""), el("span", null, prjName(x.project)));
+  box.append(m);
+  // allarme
+  const a = x.alarm || {}, active = a.state === "armed" || a.state === "triggered";
+  const ab = el("div", "armbox sec" + (a.state === "armed" ? " on" : a.state === "triggered" ? " trig" : "")); ab.style.borderTop = "";
+  ab.append(el("h3", null, "Ingresso nel sito e allarme"));
+  if (active) {
+    ab.append(el("div", null, (a.state === "triggered" ? "⚠️ ALLARME SCATTATO alle " + dt(a.triggeredAt || a.deadline) : "Allarme attivo · scatta alle " + dt(a.deadline)) + " · attivato da " + (a.armedName || "")));
+    if (a.state === "armed") { const c = el("div", "cd", mmss(a.deadline - Date.now())); c.dataset.cd = x.id; ab.append(c); }
+    const p = a.lastPos || (x.entry || {});
+    if (p.lat) { const l = el("p", null); l.style.margin = "6px 0"; l.append(document.createTextNode("Ultima posizione (" + dt(p.ts) + ", ±" + p.acc + " m): ")); const g = el("a", null, n6(p.lat) + ", " + n6(p.lng)); g.href = gmaps(p.lat, p.lng); g.target = "_blank"; l.append(g); ab.append(l); }
+    if (a.acks && Object.keys(a.acks).length) ab.append(el("div", "msg", "Presa in carico da: " + Object.values(a.acks).join(", ")));
+    const act = el("div", "emerg"); act.style.marginTop = "8px";
+    if (fieldOp || a.armedBy === me.id) {
+      const off = el("button", "btn pri", "✅ Siamo fuori — disattiva"); off.onclick = () => disarm(x); act.append(off);
+      if (a.state === "armed") [15, 30, 60].forEach(mn => { const b = el("button", "btn sm", "+" + mn + " min"); b.onclick = () => upd(x.id, { "alarm.deadline": a.deadline + mn * 60000, "alarm.warned": false }); act.append(b); });
+      const up = el("button", "btn sm", "📍 Aggiorna posizione"); up.onclick = async () => { up.disabled = true; try { const p2 = await getPos(); await upd(x.id, { "alarm.lastPos": p2 }); up.textContent = "Posizione aggiornata ✓"; } catch (e) { up.textContent = e.message; } }; act.append(up);
+    }
+    if (a.state === "triggered" && !(a.acks || {})[me.id]) { const k = el("button", "btn", "Ho visto, mi attivo"); k.onclick = () => ackAlarm(x); act.append(k); }
+    ab.append(act);
+  } else {
+    if (a.state === "cleared") ab.append(el("div", "msg", "Ultimo allarme disattivato da " + (a.clearedName || "") + " alle " + dt(a.clearedAt) + (a.wasTriggered ? " (dopo che era scattato)" : "")));
+    if (x.entry && x.entry.lat) ab.append(kv("Ingresso registrato", n6(x.entry.lat) + ", " + n6(x.entry.lng) + " · " + dt(x.entry.ts), gmaps(x.entry.lat, x.entry.lng)));
+    if (fieldOp) { const b = el("button", "btn pri", "📍 Ingresso nel sito · attiva allarme"); b.style.marginTop = "8px"; b.onclick = () => openArm(x); ab.append(b); }
+    else ab.append(el("div", "msg", "L'allarme lo attiva un operatore di campo all'ingresso."));
+  }
+  box.append(ab);
+  // emergenza
+  const em = el("div", "sec"); em.append(el("h3", null, "Numeri di emergenza"));
+  const ee = el("div", "emerg");
+  [["112 · Emergenza", "tel:112"], ["1530 · Guardia Costiera", "tel:1530"]].forEach(([t, u]) => { const q = el("a", "btn sm", t); q.href = u; ee.append(q); });
+  if (x.groundTel) { const q = el("a", "btn sm", "Riferimento a terra: " + (x.ground || x.groundTel)); q.href = "tel:" + x.groundTel.replace(/[^\d+]/g, ""); ee.append(q); }
+  em.append(ee, el("div", "msg", "Soccorso speleologico e alpino (CNSAS): si attiva tramite il 112.")); box.append(em);
+  // dati
+  const da = el("div", "sec"); da.append(el("h3", null, "Dati"));
+  [["Data", (x.date ? fmtDate(x.date) : "") + (x.time ? " · ritrovo " + x.time : "")], ["Rientro previsto", x.back], ["Obiettivo", x.objective], ["Ritrovo", x.meet], ["Capospedizione", x.leader], ["Riferimento a terra", [x.ground, x.groundTel].filter(Boolean).join(" · ")]].forEach(([k, v]) => { const r = kv(k, v); if (r) da.append(r); });
+  if (x.people) { da.append(el("div", "msg", "Partecipanti")); da.append(el("div", "note", x.people)); da.lastChild.style.whiteSpace = "pre-wrap"; }
+  if (x.auth) { da.append(el("div", "msg", "Autorizzazioni")); da.append(el("div", "note", x.auth)); da.lastChild.style.whiteSpace = "pre-wrap"; }
+  const dr = safeHttps(x.drive); if (dr) da.append(kv("Cartella Drive", "Apri", dr));
+  if (x.note) { da.append(el("div", "note", x.note)); da.lastChild.style.whiteSpace = "pre-wrap"; }
+  box.append(da);
+  // liste
+  const list = (key, title, withWho) => {
+    const sec = el("div", "sec"), arr = (x[key] || []).slice(), done = arr.filter(i => i.done).length;
+    sec.append(el("h3", null, title + " · " + done + "/" + arr.length));
+    arr.forEach((it, i) => {
+      const r = el("label", "ck" + (it.done ? " done" : "")); const c = el("input"); c.type = "checkbox"; c.checked = !!it.done; c.disabled = !fieldOp;
+      c.onchange = () => { arr[i] = Object.assign({}, it, { done: c.checked, by: me.name }); upd(x.id, { [key]: arr }); };
+      r.append(c, el("span", null, it.t));
+      if (withWho) { const w = el("span", "who", it.who || (fieldOp ? "chi lo porta?" : "")); if (fieldOp) { w.style.cursor = "pointer"; w.onclick = ev => { ev.preventDefault(); const v = prompt("Chi porta «" + it.t + "»?", it.who || ""); if (v != null) { arr[i] = Object.assign({}, it, { who: v.trim() }); upd(x.id, { [key]: arr }); } }; } r.append(w); }
+      if (fieldOp) { const d = el("button", "btn sm", "✕"); d.style.cssText = "min-height:28px;padding:2px 8px;margin-left:" + (withWho ? "6px" : "auto"); d.onclick = ev => { ev.preventDefault(); arr.splice(i, 1); upd(x.id, { [key]: arr }); }; r.append(d); }
+      sec.append(r);
+    });
+    if (fieldOp) { const ad = el("div", "addline"), inp = el("input"); inp.placeholder = "Aggiungi voce"; const b = el("button", "btn sm", "Aggiungi");
+      b.onclick = () => { const t = inp.value.trim(); if (!t) return; arr.push(withWho ? { t, who: "", done: false } : { t, done: false }); upd(x.id, { [key]: arr }); }; ad.append(inp, b); sec.append(ad); }
+    box.append(sec);
+  };
+  list("checklist", "Protocollo di sicurezza", false);
+  list("equip", "Attrezzatura", true);
+  // punti e foto collegati
+  const lp = pts.filter(p => p.exp === x.id), lf = phs.filter(p => p.exp === x.id);
+  const pf = el("div", "sec"); pf.append(el("h3", null, "Punti GPS e foto della spedizione"));
+  if (!lp.length && !lf.length) pf.append(el("div", "msg", "Ancora nessun punto o foto collegati."));
+  lp.forEach(p => pf.append(kv(PT_TYPES[p.type] ? PT_TYPES[p.type][0] : "Punto", p.name + " · " + n6(p.lat) + ", " + n6(p.lng), gmaps(p.lat, p.lng))));
+  if (lf.length) { const g = el("div", "phgrid"); lf.forEach(p => g.append(phThumb(p))); pf.append(g); }
+  if (fieldOp) { const r = el("div", "emerg"); r.style.marginTop = "8px"; const b1 = el("button", "btn sm", "📍 Registra punto"); b1.onclick = () => { closeDlg($("#dExpV")); openPt(null, x.id); }; const b2 = el("button", "btn sm", "📷 Aggiungi foto"); b2.onclick = () => { closeDlg($("#dExpV")); openPho(x.id); }; r.append(b1, b2); pf.append(r); }
+  box.append(pf);
+  // relazione
+  const rl = el("div", "sec"); rl.append(el("h3", null, "Relazione di rientro"));
+  if (fieldOp) { const t = el("textarea"); t.value = x.report || ""; t.maxLength = 4000; t.placeholder = "Esito, incidenti o quasi-incidenti, materiale da riparare…"; t.style.cssText = "width:100%;min-height:90px;padding:10px;border-radius:8px;border:1px solid var(--line-strong);background:var(--card)";
+    const b = el("button", "btn sm", "Salva relazione"); b.style.marginTop = "6px"; b.onclick = () => upd(x.id, { report: t.value.trim() }).then(() => b.textContent = "Salvata ✓"); rl.append(t, b); }
+  else rl.append(el("div", "note", x.report || "—"));
+  box.append(rl);
+  // stato e gestione
+  if (fieldOp) {
+    const sg = el("div", "sec"); sg.append(el("h3", null, "Stato della spedizione"));
+    const r = el("div", "emerg");
+    EXP_STATUS.forEach(([k, l]) => { if (k === "approvata" && !canEdit) return; const b = el("button", "btn sm" + (x.status === k ? " pri" : ""), l); b.onclick = () => upd(x.id, { status: k }); r.append(b); });
+    sg.append(r);
+    const r2 = el("div", "emerg"); r2.style.marginTop = "10px";
+    const e = el("button", "btn sm", "Modifica dati"); e.onclick = () => { closeDlg($("#dExpV")); openExp(x); }; r2.append(e);
+    if (canEdit) { const d = el("button", "btn sm danger", "Elimina spedizione"); d.onclick = () => { closeDlg($("#dExpV")); confirmBox("Eliminare la spedizione?", "«" + x.title + "» verrà cancellata per tutti. Punti e foto restano.", () => F.deleteDoc(F.doc(db, "expeditions", x.id))); }; r2.append(d); }
+    sg.append(r2); box.append(sg);
+  }
+  box.scrollTop = st;
+}
+
+/* --- ingresso e allarme --- */
+function openArm(x) {
+  armExp = x; armPos = null; $("#armMsg").textContent = ""; $("#armGo").disabled = true; $("#armPos").textContent = "Rilevo la posizione…";
+  const ch = $("#armChips"); ch.textContent = "";
+  [30, 60, 90, 120, 180, 240].forEach(m => { const b = el("button", "chip", m < 60 ? m + " min" : (m / 60) + " h"); b.onclick = () => { $("#armMin").value = m; ch.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c === b)); }; ch.append(b); });
+  $("#armMin").value = "";
+  openDlg("#dArm");
+  getPos().then(p => { armPos = p; $("#armPos").textContent = "Posizione: " + n6(p.lat) + ", " + n6(p.lng) + " (" + accTxt(p) + ")"; $("#armGo").disabled = false; })
+    .catch(e => { $("#armPos").textContent = e.message + " Puoi attivare l'allarme anche senza posizione."; $("#armGo").disabled = false; });
+}
+$("#armGo").onclick = async () => {
+  const min = parseInt($("#armMin").value, 10);
+  if (!(min >= 5 && min <= 1440)) { $("#armMsg").textContent = "Scegli la durata (da 5 minuti a 24 ore)."; $("#armMsg").className = "msg err"; return; }
+  const x = armExp, now = Date.now(); $("#armGo").disabled = true;
+  try {
+    await F.updateDoc(F.doc(db, "expeditions", x.id), {
+      status: "in_corso", entry: armPos ? Object.assign({ by: me.name }, armPos) : { ts: now, by: me.name },
+      alarm: { state: "armed", deadline: now + min * 60000, minutes: min, armedAt: now, armedBy: me.id, armedName: me.name, lastPos: armPos || null, acks: {}, warned: false, pushes: 0 }
+    });
+    if (armPos && fieldOp) F.addDoc(F.collection(db, "points"), { name: "Ingresso · " + (x.objective || x.title), type: "ingresso", project: x.project || "altro", code: "", lat: armPos.lat, lng: armPos.lng, acc: armPos.acc, alt: armPos.alt, source: "GPS all'ingresso (spedizione)", note: "", riserv: "soci", exp: x.id, status: "da_validare", by: me.id, byName: me.name, ts: now }).catch(() => {});
+    F.addDoc(F.collection(db, "chat"), { by: me.id, name: me.name, ts: now, kind: "msg", text: "📍 Ingresso nel sito — «" + x.title + "». Allarme attivo: scatta alle " + dt(now + min * 60000) + " se non lo disattivo." + (armPos ? " Posizione: " + gmaps(armPos.lat, armPos.lng) : "") }).catch(() => {});
+    closeDlg($("#dArm"));
+  } catch (e) { $("#armMsg").textContent = errMsg(e); $("#armMsg").className = "msg err"; $("#armGo").disabled = false; }
+};
+async function disarm(x) {
+  const a = x.alarm || {}, now = Date.now(); let pos = null; try { pos = await getPos(); } catch (_) {}
+  await upd(x.id, { "alarm.state": "cleared", "alarm.clearedAt": now, "alarm.clearedBy": me.id, "alarm.clearedName": me.name, "alarm.wasTriggered": a.state === "triggered", "alarm.exitPos": pos, status: x.status === "in_corso" ? "rientrata" : x.status });
+  F.addDoc(F.collection(db, "chat"), { by: me.id, name: me.name, ts: now, kind: "msg", text: (a.state === "triggered" ? "✅ FALSO ALLARME / RIENTRATI — " : "✅ Usciti dal sito — ") + "«" + x.title + "». Allarme disattivato." }).catch(() => {});
+  stopSound();
+}
+function ackAlarm(x) { myAck[x.id] = true; upd(x.id, { ["alarm.acks." + me.id]: me.name }); F.addDoc(F.collection(db, "chat"), { by: me.id, name: me.name, ts: Date.now(), kind: "msg", text: "🆘 Ho visto l'allarme di «" + x.title + "» e mi sto attivando." }).catch(() => {}); stopSound(); $("#aOv").hidden = true; }
+function beep() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const ctx = sounding && sounding.ctx || new C();
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "square"; o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(ctx.destination); o.start(); o.frequency.setValueAtTime(660, ctx.currentTime + .25); o.stop(ctx.currentTime + .5);
+    if (!sounding) sounding = { ctx };
+  } catch (_) {}
+  if (navigator.vibrate) navigator.vibrate([400, 150, 400]);
+}
+function stopSound() { if (sounding && sounding.iv) clearInterval(sounding.iv); if (sounding) sounding.iv = null; }
+function localNotify(title, body, tag) { if ("Notification" in window && Notification.permission === "granted") navigator.serviceWorker.ready.then(r => r.showNotification(title, { body, tag, renotify: true, requireInteraction: true, icon: "icon-192.png", vibrate: [500, 200, 500, 200, 500] })).catch(() => {}); }
+async function trigger(x) {
+  try {
+    const won = await F.runTransaction(db, async t => { const s = await t.get(F.doc(db, "expeditions", x.id)); const a = s.exists() ? s.data().alarm || {} : {};
+      if (a.state !== "armed" || a.deadline > Date.now()) return false; t.update(F.doc(db, "expeditions", x.id), { "alarm.state": "triggered", "alarm.triggeredAt": Date.now(), "alarm.triggeredBy": "app:" + me.name }); return true; });
+    if (won) { const p = x.alarm.lastPos; F.addDoc(F.collection(db, "chat"), { by: me.id, name: "🚨 ALLARME DEDALO", ts: Date.now(), kind: "msg", text: "🚨 ALLARME: «" + x.title + "» — " + (x.alarm.armedName || "") + " non ha disattivato l'allarme entro le " + dt(x.alarm.deadline) + "." + (p && p.lat ? " Ultima posizione: " + gmaps(p.lat, p.lng) : "") + (x.groundTel ? " Riferimento a terra: " + x.groundTel : "") + " Aprite Campo › Spedizioni." }).catch(() => {}); }
+  } catch (_) {}
+}
+function checkAlarms() {
+  if (!me) return;
+  const now = Date.now(), act = exps.filter(x => x.alarm && (x.alarm.state === "armed" || x.alarm.state === "triggered"));
+  document.querySelectorAll("[data-cd]").forEach(c => { const x = exps.find(e => e.id === c.dataset.cd); if (x && x.alarm) c.textContent = mmss(x.alarm.deadline - now); });
+  document.querySelectorAll("[data-alarm]").forEach(c => { const x = exps.find(e => e.id === c.dataset.alarm); if (x && x.alarm && x.alarm.state === "armed") c.textContent = "Allarme attivo · " + mmss(x.alarm.deadline - now); });
+  const bar = $("#aBar");
+  const setH = () => document.documentElement.style.setProperty("--abh", bar.hidden ? "0px" : bar.offsetHeight + "px");
+  if (!act.length) { bar.hidden = true; setH(); $("#aOv").hidden = true; stopSound(); return; }
+  act.forEach(x => { if (x.alarm.state === "armed" && now > x.alarm.deadline && !(trying[x.id] > now - 15000)) { trying[x.id] = now; trigger(x); } });
+  const trig = act.filter(x => x.alarm.state === "triggered" || now > x.alarm.deadline);
+  bar.hidden = false; bar.className = "abar" + (trig.length ? " trig" : "");
+  if (trig.length) bar.textContent = "🚨 ALLARME — " + trig.map(x => x.title).join(", ") + " · tocca per i dettagli";
+  else { const x = act.slice().sort((a, b) => a.alarm.deadline - b.alarm.deadline)[0]; bar.textContent = "⏱ Spedizione in corso «" + x.title + "» · allarme tra " + mmss(x.alarm.deadline - now); }
+  bar.onclick = () => openExpView((trig[0] || act[0]).id);
+  setH();
+  // preavviso a chi l'ha attivato
+  act.forEach(x => { const a = x.alarm, left = a.deadline - now;
+    if (a.state === "armed" && a.armedBy === me.id && left < 600000 && left > 0 && !warned[x.id + a.deadline]) { warned[x.id + a.deadline] = 1; beep(); localNotify("Dedalo · allarme tra " + Math.ceil(left / 60000) + " min", "«" + x.title + "»: disattivalo se siete fuori, oppure proroga.", "warn-" + x.id); } });
+  // allarme a tutti
+  const t0 = trig.find(x => !myAck[x.id] && !((x.alarm.acks || {})[me.id]));
+  if (t0) {
+    if ($("#aOv").hidden) { renderOverlay(t0); $("#aOv").hidden = false; localNotify("🚨 ALLARME DEDALO", "«" + t0.title + "»: " + (t0.alarm.armedName || "") + " non ha disattivato l'allarme.", "alarm-" + t0.id); }
+    if (!sounding || !sounding.iv) { beep(); sounding = sounding || {}; sounding.iv = setInterval(beep, 2000); }
+  } else { $("#aOv").hidden = true; stopSound(); }
+}
+function renderOverlay(x) {
+  const a = x.alarm, p = a.lastPos || x.entry || {}, b = $("#aOvBody"); b.textContent = "";
+  b.append(el("p", null, "«" + x.title + "»"), el("p", null, (a.armedName || "Un socio") + " non ha disattivato l'allarme entro le " + dt(a.deadline) + "."));
+  if (x.objective) b.append(el("p", null, "Sito: " + x.objective));
+  if (p.lat) { const l = el("p"); const g = el("a", null, "Ultima posizione: " + n6(p.lat) + ", " + n6(p.lng) + " (" + dt(p.ts) + ")"); g.href = gmaps(p.lat, p.lng); g.target = "_blank"; l.append(g); b.append(l); }
+  if (x.people) b.append(el("p", null, "Partecipanti: " + x.people.replace(/\n/g, " · ")));
+  const act = $("#aOvAct"); act.textContent = "";
+  const ack = el("button", "btn pri", "Ho visto, mi attivo"); ack.onclick = () => ackAlarm(x); act.append(ack);
+  if (x.groundTel) { const c = el("a", "btn", "📞 Chiama il riferimento a terra"); c.href = "tel:" + x.groundTel.replace(/[^\d+]/g, ""); act.append(c); }
+  const c112 = el("a", "btn", "📞 Chiama il 112"); c112.href = "tel:112"; act.append(c112);
+  const d = el("button", "btn", "Apri la spedizione"); d.onclick = () => { $("#aOv").hidden = true; myAck[x.id] = true; stopSound(); openExpView(x.id); }; act.append(d);
+}
+
+/* --- punti GPS --- */
+$("#addPt").onclick = () => openPt(null, "");
+function openPt(p, expId) {
+  ptEdit = p || null; const f = $("#ptForm"); f.reset(); $("#ptMsg").textContent = ""; $("#ptGpsMsg").textContent = ""; $("#ptUtm").textContent = "";
+  $("#dPtT").textContent = p ? "Modifica punto" : "Nuovo punto GPS"; fillSel();
+  if (p) ["lat", "lng", "acc", "alt", "name", "type", "project", "code", "exp", "riserv", "status", "source", "note"].forEach(k => f.elements[k].value = p[k] == null ? "" : p[k]);
+  else { f.elements.exp.value = expId || ""; const x = exps.find(e => e.id === expId); if (x) f.elements.project.value = x.project || "altro"; f.elements.status.value = "da_validare"; }
+  $("#ptStLab").hidden = !canEdit; $("#ptDel").hidden = !(p && (canEdit || (p.by === me.id && p.status === "da_validare")));
+  showUtm(); openDlg("#dPt");
+}
+function showUtm() { const f = $("#ptForm"), la = parseFloat(String(f.elements.lat.value).replace(",", ".")), lo = parseFloat(String(f.elements.lng.value).replace(",", ".")); $("#ptUtm").textContent = isFinite(la) && isFinite(lo) && Math.abs(la) <= 84 ? "UTM WGS84: " + utm(la, lo) : ""; }
+$("#ptForm").elements.lat.oninput = showUtm; $("#ptForm").elements.lng.oninput = showUtm;
+$("#ptGps").onclick = async () => {
+  const f = $("#ptForm"), m = $("#ptGpsMsg"); m.textContent = "Rilevo…"; m.className = "msg";
+  try { const p = await getPos(); f.elements.lat.value = p.lat; f.elements.lng.value = p.lng; f.elements.acc.value = p.acc; f.elements.alt.value = p.alt == null ? "" : p.alt; if (!f.elements.source.value) f.elements.source.value = "GPS del telefono sul posto"; m.textContent = "Posizione rilevata " + accTxt(p); m.className = p.acc > 15 ? "msg err" : "msg"; showUtm(); }
+  catch (e) { m.textContent = e.message; m.className = "msg err"; }
+};
+$("#ptForm").onsubmit = async e => {
+  e.preventDefault(); const f = e.target, num = k => { const v = parseFloat(String(f.elements[k].value).replace(",", ".")); return isFinite(v) ? v : null; };
+  const d = { name: f.elements.name.value.trim(), type: f.elements.type.value, project: f.elements.project.value, code: f.elements.code.value.trim(), exp: f.elements.exp.value, riserv: f.elements.riserv.value, source: f.elements.source.value.trim(), note: f.elements.note.value.trim(),
+    lat: num("lat"), lng: num("lng"), acc: num("acc"), alt: num("alt") };
+  if (d.lat == null || d.lng == null || Math.abs(d.lat) > 90 || Math.abs(d.lng) > 180) { $("#ptMsg").textContent = "Coordinate non valide (gradi decimali, es. 38.0176 e 12.5372)."; $("#ptMsg").className = "msg err"; return; }
+  try {
+    if (ptEdit) { if (canEdit) d.status = f.elements.status.value; d.edited = Date.now(); await F.updateDoc(F.doc(db, "points", ptEdit.id), d); }
+    else { Object.assign(d, { status: canEdit ? f.elements.status.value : "da_validare", by: me.id, byName: me.name, ts: Date.now() }); if (!canEdit) d.status = "da_validare"; await F.addDoc(F.collection(db, "points"), d); }
+    closeDlg($("#dPt"));
+  } catch (err) { $("#ptMsg").textContent = errMsg(err); $("#ptMsg").className = "msg err"; }
+};
+$("#ptDel").onclick = () => { const p = ptEdit; closeDlg($("#dPt")); confirmBox("Eliminare il punto?", "«" + p.name + "» verrà tolto per tutti.", () => F.deleteDoc(F.doc(db, "points", p.id))); };
+const ptFilt = () => pts.filter(p => (!fPrj || p.project === fPrj) && (!fPst || p.status === fPst));
+function renderPts() {
+  const box = $("#ptList"); box.textContent = ""; const f = ptFilt();
+  $("#ptCount").textContent = f.length + (f.length === 1 ? " punto" : " punti") + (pts.length !== f.length ? " su " + pts.length : "");
+  if (!f.length) box.append(el("div", "empty", pts.length ? "Nessun punto con questi filtri." : "Nessun punto registrato."));
+  f.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0)).forEach(p => {
+    const r = el("div", "doc"), t = PT_TYPES[p.type] || ["Punto", "#aaa"];
+    const ic = el("div", "ic", "GPS"); ic.style.color = t[1]; r.append(ic);
+    const mid = el("div"); mid.append(el("div", "t", p.name));
+    const m = el("div", "m"); m.append(el("span", null, t[0]), el("span", "pill", PT_STATUS[p.status] || p.status), el("span", null, prjName(p.project)));
+    if (p.code) m.append(el("span", "code", p.code)); if (p.riserv === "direttivo") m.append(el("span", "pill", "Solo Direttivo"));
+    mid.append(m, el("div", "note", n6(p.lat) + ", " + n6(p.lng) + (p.acc ? " · ±" + p.acc + " m" : "") + (p.alt != null ? " · " + p.alt + " m slm" : "") + " · UTM " + utm(p.lat, p.lng) + (p.byName ? " · " + p.byName + ", " + dt(p.ts) : "")));
+    if (p.note) mid.append(el("div", "note", p.note)); r.append(mid);
+    const act = el("div", "act"); const g = el("a", "btn sm pri", "Mappa"); g.href = gmaps(p.lat, p.lng); g.target = "_blank"; g.rel = "noopener"; act.append(g);
+    const o = el("a", "btn sm", "OSM"); o.href = osm(p.lat, p.lng); o.target = "_blank"; o.rel = "noopener"; act.append(o);
+    if (canEdit || (p.by === me.id && p.status === "da_validare")) { const e = el("button", "btn sm", "Modifica"); e.onclick = () => openPt(p); act.append(e); }
+    if (canEdit && p.status === "da_validare") { const v = el("button", "btn sm", "Valida ✓"); v.onclick = () => F.updateDoc(F.doc(db, "points", p.id), { status: "validato", validatedBy: me.name, validatedAt: Date.now() }); act.append(v); }
+    r.append(act); box.append(r);
+  });
+  if (sub === "pts") drawMap();
+}
+let leafletP = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve(); if (leafletP) return leafletP;
+  const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"; document.head.append(css);
+  leafletP = new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"; s.onload = ok; s.onerror = () => { leafletP = null; ko(); }; document.head.append(s); });
+  return leafletP;
+}
+function drawMap() {
+  loadLeaflet().then(() => {
+    const L = window.L;
+    if (!map) { map = L.map("map", { zoomControl: true }).setView([38.0, 12.6], 10); L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map); mapLayer = L.layerGroup().addTo(map); }
+    setTimeout(() => map.invalidateSize(), 50);
+    mapLayer.clearLayers(); const f = ptFilt(), b = [];
+    f.forEach(p => { const t = PT_TYPES[p.type] || ["Punto", "#aaa"]; const m = L.circleMarker([p.lat, p.lng], { radius: 7, color: "#04101B", weight: 1.5, fillColor: t[1], fillOpacity: p.status === "scartato" ? .3 : .95 });
+      const pop = document.createElement("div"); pop.append(el("b", null, p.name), document.createElement("br"), document.createTextNode(t[0] + " · " + (PT_STATUS[p.status] || ""))); m.bindPopup(pop); m.addTo(mapLayer); b.push([p.lat, p.lng]); });
+    if (b.length) map.fitBounds(b, { padding: [30, 30], maxZoom: 16 });
+  }).catch(() => { $("#map").textContent = "Mappa non disponibile senza rete."; });
+}
+const xmlEsc = s => String(s == null ? "" : s).replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
+function download(name, type, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+document.querySelectorAll("[data-exp]").forEach(b => b.onclick = () => {
+  const f = ptFilt(), d = today(), k = b.dataset.exp;
+  if (k === "csv") { const cols = ["name", "type", "project", "code", "lat", "lng", "acc", "alt", "status", "riserv", "source", "note", "byName"], q = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    download("dedalo-punti-" + d + ".csv", "text/csv", "﻿" + [cols.concat("utm").join(";")].concat(f.map(p => cols.map(c => q(p[c])).concat(q(utm(p.lat, p.lng))).join(";"))).join("\n")); }
+  if (k === "kml") download("dedalo-punti-" + d + ".kml", "application/vnd.google-earth.kml+xml", '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Dedalo · punti GPS ' + d + "</name>" +
+    f.map(p => "<Placemark><name>" + xmlEsc(p.name) + "</name><description>" + xmlEsc([(PT_TYPES[p.type] || [""])[0], prjName(p.project), PT_STATUS[p.status], p.code, p.note].filter(Boolean).join(" · ")) + "</description><Point><coordinates>" + p.lng + "," + p.lat + (p.alt != null ? "," + p.alt : "") + "</coordinates></Point></Placemark>").join("") + "</Document></kml>");
+  if (k === "geojson") download("dedalo-punti-" + d + ".geojson", "application/geo+json", JSON.stringify({ type: "FeatureCollection", features: f.map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: p.alt != null ? [p.lng, p.lat, p.alt] : [p.lng, p.lat] }, properties: { name: p.name, type: p.type, project: p.project, code: p.code, status: p.status, acc: p.acc, source: p.source, note: p.note } })) }, null, 1));
+});
+
+
+/* --- rilievi 3D --- */
+let r3d = null, mvP = null;
+const loadMV = () => mvP || (mvP = new Promise((ok, ko) => { const s = document.createElement("script"); s.type = "module"; s.src = "https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"; s.onload = ok; s.onerror = () => { mvP = null; ko(); }; document.head.append(s); }));
+async function renderR3d() {
+  const box = $("#r3dList"); if (!box) return;
+  if (!r3d) { try { r3d = (await (await fetch("rilievi.json", { cache: "no-cache" })).json()).rilievi; } catch (_) { box.textContent = ""; box.append(el("div", "empty", "Elenco dei rilievi non disponibile senza rete.")); return; } }
+  box.textContent = ""; const g = el("div", "r3d");
+  r3d.forEach(r => { const b = el("button"); const i = el("img"); i.src = r.poster; i.alt = ""; i.loading = "lazy"; const t = el("div", "tx"); t.append(el("b", null, r.title), el("small", null, r.place + " · " + r.depth)); b.append(i, t); b.onclick = () => openR3d(r); g.append(b); });
+  box.append(g);
+}
+function openR3d(r) {
+  const box = $("#r3dBox"); box.textContent = "";
+  const h = el("h2", null, r.title); h.id = "r3dT"; box.append(h, el("div", "msg", r.place + " · " + r.depth + " · " + prjName(r.project)));
+  const mv = el("div", "mvbox"); const b = el("button", "btn pri", "Apri il modello 3D · " + r.size); mv.style.background = "url('" + r.poster + "')";
+  b.onclick = () => { b.textContent = "Caricamento…"; loadMV().then(() => { const m = document.createElement("model-viewer"); m.setAttribute("src", r.glb); m.setAttribute("poster", r.poster); m.setAttribute("alt", r.title); ["camera-controls", "auto-rotate", "ar"].forEach(a => m.setAttribute(a, "")); m.setAttribute("touch-action", "pan-y"); m.setAttribute("exposure", "1.15"); mv.textContent = ""; mv.append(m); }).catch(() => { b.textContent = "Serve la connessione: riprova"; }); };
+  mv.append(b); box.append(mv);
+  r.paras.forEach(t => box.append(el("p", null, t)));
+  if (r.ref) { const p = el("p"); const a = el("a", null, "📍 " + r.ref.what + ": " + r.ref.lat + ", " + r.ref.lng); a.href = gmaps(r.ref.lat, r.ref.lng); a.target = "_blank"; a.rel = "noopener"; p.append(a); box.append(p); }
+  box.append(el("div", "note-box", r.rules));
+  const s = el("div", "sec"); s.append(el("h3", null, "Fonti"));
+  r.sources.forEach(([t, u]) => { const p = el("div"); p.style.fontSize = "13.5px"; const a = el("a", null, t); a.href = u; a.target = "_blank"; a.rel = "noopener"; p.append(a); s.append(p); });
+  s.append(el("div", "msg", "Rilievo: " + r.author + ", " + r.date)); box.append(s);
+  openDlg("#dR3d");
+}
+/* --- foto --- */
+$("#addPho").onclick = () => openPho("");
+function openPho(expId) { const f = $("#phoForm"); f.reset(); fillSel(); f.elements.exp.value = expId || ""; $("#phoPrev").hidden = true; $("#phoMsg").className = "msg"; $("#phoSave").disabled = false; openDlg("#dPho"); }
+$("#phoForm").elements.file.onchange = e => { const fl = e.target.files[0]; if (fl) { $("#phoPrev").src = URL.createObjectURL(fl); $("#phoPrev").hidden = false; } };
+async function shrink(file, side, maxLen) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+  const k = Math.min(1, side / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  let q = .8, u = c.toDataURL("image/jpeg", q); while (u.length > maxLen && q > .35) { q -= .1; u = c.toDataURL("image/jpeg", q); }
+  return { url: u, w: c.width, h: c.height };
+}
+$("#phoForm").onsubmit = async e => {
+  e.preventDefault(); const f = e.target, fl = f.elements.file.files[0], m = $("#phoMsg"); if (!fl) return;
+  $("#phoSave").disabled = true; m.textContent = "Preparo la foto…"; m.className = "msg";
+  try {
+    const big = await shrink(fl, 1600, 900000), th = await shrink(fl, 360, 40000);
+    if (big.url.length > 950000) throw new Error("foto troppo pesante anche dopo la riduzione");
+    let pos = null; if (f.elements.gps.checked) { m.textContent = "Rilevo la posizione…"; try { pos = await getPos(); } catch (_) {} }
+    m.textContent = "Carico…";
+    const ref = F.doc(F.collection(db, "photos"));
+    await F.setDoc(F.doc(db, "photo_full", ref.id), { img: big.url, by: me.id });
+    await F.setDoc(ref, { thumb: th.url, w: big.w, h: big.h, caption: f.elements.caption.value.trim(), pt: f.elements.pt.value, exp: f.elements.exp.value, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, acc: pos ? pos.acc : null, by: me.id, byName: me.name, ts: Date.now(), fileName: fl.name || "" });
+    closeDlg($("#dPho"));
+  } catch (err) { m.textContent = "Caricamento non riuscito: " + (err.code ? errMsg(err) : err.message); m.className = "msg err"; $("#phoSave").disabled = false; }
+};
+function phThumb(p) { const b = el("button"); const i = el("img"); i.src = p.thumb; i.alt = p.caption || "Foto"; i.loading = "lazy"; b.append(i); if (p.caption) b.append(el("span", null, p.caption)); b.onclick = () => openPhoView(p); return b; }
+function renderPhs() { const box = $("#phoList"); box.textContent = ""; if (!phs.length) { box.append(el("div", "empty", "Nessuna foto.")); return; } phs.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0)).forEach(p => box.append(phThumb(p))); }
+async function openPhoView(p) {
+  $("#pvImg").src = p.thumb; $("#pvCap").textContent = p.caption || "";
+  const x = exps.find(e => e.id === p.exp), q = pts.find(e => e.id === p.pt);
+  $("#pvMeta").textContent = [p.byName, p.ts ? dt(p.ts) : "", q ? "Punto: " + q.name : "", x ? "Spedizione: " + x.title : "", p.lat ? n6(p.lat) + ", " + n6(p.lng) + " ±" + p.acc + " m" : ""].filter(Boolean).join(" · ");
+  $("#pvDel").hidden = !(canEdit || p.by === me.id);
+  $("#pvDel").onclick = () => { closeDlg($("#dPhoV")); confirmBox("Eliminare la foto?", "La foto verrà tolta per tutti.", async () => { await F.deleteDoc(F.doc(db, "photo_full", p.id)).catch(() => {}); await F.deleteDoc(F.doc(db, "photos", p.id)); }); };
+  openDlg("#dPhoV");
+  try { const s = await F.getDoc(F.doc(db, "photo_full", p.id)); if (s.exists()) $("#pvImg").src = s.data().img; } catch (_) {}
+}
 
 /* ---------- chat ---------- */
 const COLORS = ["#E0812E", "#5FB48B", "#6FA8DC", "#C9963A", "#D36D8C", "#8C7AE6", "#3FB6B2", "#E06A5A"];
@@ -410,7 +970,7 @@ function renderOnline() {
   $("#chatSub").textContent = typing.length ? (typing[0].name || "Qualcuno") + " sta scrivendo…" :
     on.length ? "In linea: " + on.map(p => (p.name || "Socio") + (me && p.id === me.id ? " (tu)" : "")).join(", ") : "Chat riservata del gruppo";
 }
-function newRoomUrl() { const a = new Uint8Array(9); crypto.getRandomValues(a); return "https://meet.jit.si/Dedalo-APS-" + Array.from(a, b => b.toString(36).padStart(2, "0")).join(""); }
+function newRoomUrl() { const a = new Uint8Array(9); crypto.getRandomValues(a); return "https://meet.jit.si/Dedalo-" + Array.from(a, b => b.toString(36).padStart(2, "0")).join(""); }
 $("#callBtn").onclick = () => {
   const url = safeHttps(callUrl) || (canEdit ? newRoomUrl() : "");
   $("#callEdit").hidden = !canEdit; $("#callUrlIn").value = url; $("#callMsg").textContent = url ? "" : "Stanza non ancora configurata: chiedi a un amministratore.";
@@ -561,7 +1121,7 @@ function notifyNew() {
   const m = fresh.at(-1), unread = chatMsgs.filter(x => x.by !== me.id && (Number(x.ts) || 0) > getRead()).length;
   const body = m.kind === "file" ? "📎 " + (m.fileName || "File") : m.kind === "call" ? "Ha avviato una videochiamata" : String(m.text || "").slice(0, 180);
   const title = (m.name || "Socio") + (unread > 1 ? " · " + unread + " messaggi nuovi" : "");
-  const opt = { body, tag: "dedalo-chat", renotify: true, icon: "icon-192.png", badge: "seal-96.png", data: { open: "chat" } };
+  const opt = { body, tag: "dedalo-chat", renotify: true, icon: "icon-192.png", badge: "seal-96.png", data: { open: "chat", url: "./#chat" } };
   if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opt)).catch(() => {});
   else try { const nt = new Notification(title, opt); nt.onclick = () => { focus(); openTab("chat"); nt.close(); }; } catch (_) {}
 }

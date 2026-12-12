@@ -1,11 +1,11 @@
 // Service worker: l'app si apre anche senza rete (i dati restano nella cache di Firestore).
-const VERSION = "dedalo-v1.1.0";
+const VERSION = "dedalo-v1.4.0";
 const SHELL = [
   "./", "./index.html", "./app.js", "./config.js", "./manifest.webmanifest",
-  "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./seal-96.png",
+  "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./seal-96.png", "./fonts/lora.woff", "./enti.json", "./rilievi.json",
 
 ];
-const SDK_HOSTS = ["www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com"];
+const SDK_HOSTS = ["www.gstatic.com"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -34,12 +34,22 @@ self.addEventListener("fetch", e => {
   })));
 });
 
-// tocco sulla notifica: apre (o porta in primo piano) l'app sulla chat
+// Notifiche di allarme (inviate dal controllo automatico su GitHub)
+self.addEventListener("push", e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: "Dedalo", body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "Dedalo", {
+    body: d.body || "", tag: d.tag || "dedalo", renotify: true, requireInteraction: true,
+    vibrate: [500, 200, 500, 200, 500], icon: "icon-192.png", badge: "icon-192.png", data: { url: d.url || "./" }
+  }));
+});
+// tocco sulla notifica: porta in primo piano l'app (sulla chat se è un messaggio)
 self.addEventListener("notificationclick", e => {
   e.notification.close();
+  const data = e.notification.data || {};
+  const url = new URL(data.url || "./", self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
-    const c = list.find(x => x.url.startsWith(self.registration.scope));
-    if (c) { c.postMessage({ open: "chat" }); return c.focus(); }
-    return self.clients.openWindow("./#chat");
+    for (const c of list) if ("focus" in c) { if (data.open) c.postMessage({ open: data.open }); return c.focus(); }
+    return self.clients.openWindow(url);
   }));
 });

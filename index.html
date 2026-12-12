@@ -13,10 +13,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:Lora;src:url(fonts/lora.woff) format("woff");font-weight:400 700;font-style:normal;font-display:swap}
 :root{
   --bg:#081A29;--bg-deep:#04101B;--ink:#E9E3D2;--muted:#A8B3BC;--faint:#6F8291;
   --bronze:#C9963A;--bronze-deep:#9A7128;--slate:#4E697E;--blue:#0D2F4A;
@@ -27,7 +25,7 @@
 }
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;-webkit-text-size-adjust:100%}
-body{font-family:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);font-size:15px;line-height:1.5;
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);font-size:15px;line-height:1.5;
   background:radial-gradient(1200px 600px at 85% -10%,rgba(201,150,58,.13),transparent 60%),radial-gradient(900px 500px at -10% 20%,rgba(78,105,126,.25),transparent 60%),linear-gradient(180deg,var(--bg) 0%,var(--bg-deep) 100%);
   background-attachment:fixed;min-height:100vh;min-height:100dvh;overflow-x:clip}
 h1,h2,h3{font-family:Lora,Georgia,serif;font-weight:600;margin:0}
@@ -211,6 +209,71 @@ video{width:100%;border-radius:12px;background:#000;border:1px solid var(--line-
 .install img{width:44px;height:44px;border-radius:10px;flex:none}
 .install p{margin:0;flex:1}
 footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);font-size:12px}
+/* rubrica enti */
+.ente{display:grid;gap:6px}
+.ente .t{font-weight:600;font-size:15.5px}
+.ente .o{font-size:13px;color:var(--muted)}
+.ente .ln{display:flex;gap:8px;align-items:baseline;font-size:14px;overflow-wrap:anywhere}
+.ente .ln .k{flex:none;min-width:58px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.ente .ln a{color:inherit;text-decoration:underline;text-decoration-color:var(--bronze);text-underline-offset:3px}
+.ente .k.pec{color:var(--bronze)}
+.ente .nt{font-size:13px;color:var(--muted);white-space:pre-wrap}
+.ente .vf{font-size:12px;color:var(--faint)}
+.ente .vf.no{color:var(--bronze)}
+.ente .act{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.enti{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.r3d{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.r3d button{all:unset;cursor:pointer;display:block;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--card)}
+.r3d img{width:100%;aspect-ratio:8/5;object-fit:cover;display:block;background:#04101b}
+.r3d .tx{padding:10px 12px}.r3d .tx b{display:block}.r3d .tx small{color:var(--muted)}
+.mvbox{display:flex;align-items:center;justify-content:center;background-size:cover!important;background-position:center!important;aspect-ratio:8/5;border-radius:10px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#16456b,#04101b 75%);margin:8px 0 12px}
+.mvbox model-viewer{width:100%;height:100%}
+/* campo */
+.seg{display:flex;width:max-content;max-width:100%;overflow-x:auto;border:1px solid var(--line-strong);border-radius:999px;padding:3px;margin:0 0 16px;scrollbar-width:none}
+.seg button{background:none;border:0;color:var(--muted);font-weight:600;padding:7px 11px;white-space:nowrap;flex:none;border-radius:999px;cursor:pointer}
+.seg button[aria-selected=true]{background:var(--bronze);color:#1B1408}
+.sub{display:none}.sub.on{display:block}
+.map{height:340px;border-radius:var(--radius);border:1px solid var(--line);margin:4px 0 10px;background:#0b2233}
+.exp-row{align-items:center}.exp-row .msg{flex:1}
+.xp{cursor:pointer}
+.xp .t{font-weight:600;font-size:15.5px}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;padding:3px 8px;border-radius:999px;border:1px solid currentColor;text-transform:uppercase}
+.badge.armed{color:var(--warn)}.badge.trig{color:#fff;background:#C0392B;border-color:#C0392B}.badge.ok{color:var(--ok)}
+.dlg.wide{max-width:760px}
+.sec{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.sec h3{font-size:15px;margin:0 0 8px;color:var(--bronze)}
+.ck{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:14px}
+.ck input{margin-top:3px;width:18px;height:18px;accent-color:var(--bronze);flex:none}
+.ck.done span{color:var(--muted);text-decoration:line-through}
+.ck .who{margin-left:auto;font-size:12px;color:var(--faint)}
+.addline{display:flex;gap:6px;margin-top:6px}.addline input{flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--line-strong);background:var(--card)}
+.armbox{border:1px solid var(--line-strong);border-radius:12px;padding:14px;background:rgba(201,150,58,.06)}
+.armbox.on{border-color:var(--warn);background:rgba(217,164,65,.10)}
+.armbox.trig{border-color:#E74C3C;background:rgba(231,76,60,.15)}
+.cd{font-variant-numeric:tabular-nums;font-size:34px;font-weight:700;letter-spacing:.02em;margin:4px 0}
+.emerg{display:flex;gap:8px;flex-wrap:wrap}
+.emerg a{text-decoration:none}
+.phgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.phgrid button{padding:0;border:0;border-radius:8px;overflow:hidden;aspect-ratio:1;background:#000;cursor:pointer;position:relative}
+.phgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.phgrid span{position:absolute;left:0;right:0;bottom:0;font-size:11px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.75));padding:14px 6px 4px;text-align:left}
+.top{top:var(--abh,0px)}
+#app{padding-top:var(--abh,0px)}
+.abar{position:fixed;left:0;right:0;top:0;z-index:40;padding:calc(6px + var(--st)) 14px 6px;background:#8a5a12;color:#fff;font-size:13px;font-weight:600;display:flex;gap:10px;align-items:center;justify-content:center;cursor:pointer}
+.abar.trig{background:#C0392B;animation:blink 1s infinite}
+@keyframes blink{50%{background:#7d1f15}}
+.aov{position:fixed;inset:0;z-index:90;background:rgba(120,15,10,.96);color:#fff;display:flex;align-items:center;justify-content:center;padding:calc(20px + var(--st)) 18px calc(20px + var(--sb));overflow:auto}
+.aov[hidden]{display:none}
+.aov-in{max-width:520px;width:100%;text-align:center}
+.aov-ic{width:76px;height:76px;border-radius:50%;background:#fff;color:#C0392B;font-size:48px;font-weight:800;display:grid;place-items:center;margin:0 auto 12px;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.1)}}
+.aov h2{font-size:24px;letter-spacing:.08em;margin-bottom:10px}
+.aov p{margin:6px 0}
+.aov a{color:#fff}
+.aov-act{display:grid;gap:10px;margin-top:18px}
+.aov-act .btn{justify-content:center;font-size:16px;padding:13px}
+.aov .btn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.5);color:#fff}
+.aov .btn.pri{background:#fff;color:#8E1B12;border-color:#fff}
 </style>
 </head>
 <body>
@@ -220,7 +283,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
   <div class="gate">
     <img src="seal-96.png" alt="">
     <h1>DEDALO</h1>
-    <div class="sub">Esplorazione e Ricerca Storica · APS ETS<br>Archivio riservato ai soci</div>
+    <div class="sub">Esplorazione e Ricerca Storica<br>Archivio riservato ai soci</div>
     <div class="card" id="gateBox"><div class="msg">Avvio…</div></div>
   </div>
 </section>
@@ -230,7 +293,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
 <header class="top">
   <div class="top-in">
     <img class="mark" src="seal-96.png" alt="">
-    <div class="brand"><b>DEDALO</b><span>Esplorazione e Ricerca Storica · APS ETS</span></div>
+    <div class="brand"><b>DEDALO</b><span>Esplorazione e Ricerca Storica</span></div>
     <span class="net" id="net" hidden>Offline</span>
     <button class="role" id="role" title="Il tuo account">Socio</button>
   </div>
@@ -239,6 +302,8 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
     <button role="tab" aria-selected="false" data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat <span class="cnt" id="chatCnt" hidden></span></button>
     <button role="tab" aria-selected="false" data-tab="assoc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>Associazione</button>
     <button role="tab" aria-selected="false" data-tab="media"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Media</button>
+    <button role="tab" aria-selected="false" data-tab="campo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>Campo</button>
+    <button role="tab" aria-selected="false" data-tab="rubrica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5zM5 3v18M3 7h4M3 12h4M3 17h4"/><circle cx="12.5" cy="10" r="2.3"/><path d="M9 16c.6-2 2-3 3.5-3s2.9 1 3.5 3"/></svg>Rubrica</button>
     <button role="tab" aria-selected="false" data-tab="soci" id="tabSoci" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg>Soci</button>
   </nav>
 </header>
@@ -320,6 +385,51 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
     <div id="mediaList"></div>
   </section>
 
+  <section class="panel" id="p-campo">
+    <div class="hero">
+      <div><div class="eyebrow">Lavoro sul terreno · Arianna</div><h1>Campo</h1><p>Spedizioni con protocolli di sicurezza e allarme, punti GPS e foto dei siti.</p></div>
+    </div>
+    <div id="pushBox"></div>
+    <div class="seg" role="tablist" aria-label="Sezioni del campo">
+      <button data-sub="exp" aria-selected="true">Spedizioni</button><button data-sub="pts" aria-selected="false">Punti GPS</button><button data-sub="pho" aria-selected="false">Foto</button><button data-sub="r3d" aria-selected="false">Rilievi 3D</button>
+    </div>
+    <div class="sub on" id="s-exp">
+      <div class="toolbar"><button class="btn pri fo" id="addExp" hidden>+ Nuova spedizione</button></div>
+      <div id="expList"></div>
+    </div>
+    <div class="sub" id="s-pts">
+      <div class="toolbar">
+        <button class="btn pri fo" id="addPt" hidden>📍 Registra punto</button>
+        <select id="fPrj" aria-label="Progetto"><option value="">Tutti i progetti</option></select>
+        <select id="fPst" aria-label="Validazione"><option value="">Tutti gli stati</option><option value="da_validare">Da validare</option><option value="validato">Validato</option><option value="scartato">Scartato</option></select>
+      </div>
+      <div id="map" class="map"></div>
+      <div class="toolbar exp-row"><span class="msg" id="ptCount"></span><button class="btn sm" data-exp="csv">CSV</button><button class="btn sm" data-exp="kml">KML · Google Earth</button><button class="btn sm" data-exp="geojson">GeoJSON</button></div>
+      <div class="docs" id="ptList"></div>
+    </div>
+    <div class="sub" id="s-r3d"><div id="r3dList"></div></div>
+    <div class="sub" id="s-pho">
+      <div class="toolbar"><button class="btn pri fo" id="addPho" hidden>+ Aggiungi foto</button></div>
+      <div class="phgrid" id="phoList"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-rubrica">
+    <div class="hero">
+      <div><div class="eyebrow">Contatti istituzionali</div><h1>Rubrica enti</h1><p>Enti, archivi e partner consultati da Dedalo. Ogni scheda riporta la data e la fonte della verifica.</p></div>
+      <button class="btn pri" id="addEnte" hidden>+ Aggiungi ente</button>
+    </div>
+    <div id="entiNote"></div>
+    <div class="toolbar">
+      <div class="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="qEnti" type="search" placeholder="Cerca ente, città, email, referente…" aria-label="Cerca nella rubrica">
+      </div>
+    </div>
+    <div class="chips" id="entiChips"></div>
+    <div id="entiList"></div>
+  </section>
+
   <section class="panel" id="p-soci">
     <div class="hero">
       <div><div class="eyebrow">Solo amministratori</div><h1>Soci autorizzati</h1><p>Chi è in questo elenco può entrare nell'app con la propria email (dopo averla verificata).</p></div>
@@ -328,7 +438,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
     <div class="docs" id="memList"></div>
   </section>
 </main>
-<footer>Dedalo – Esplorazione e Ricerca Storica – APS ETS · Erice (TP) · Area riservata: non condividere le credenziali.</footer>
+<footer>Dedalo – Esplorazione e Ricerca Storica · in attesa di iscrizione al RUNTS · Erice (TP) · Area riservata: non condividere le credenziali.</footer>
 </div>
 
 <!-- ======= DIALOGHI ======= -->
@@ -389,9 +499,128 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
       <label>Email del socio<input name="email" type="email" required autocomplete="off"></label>
       <label>Nome e cognome<input name="name" required maxlength="80"></label>
       <label>Ruolo<select name="role"><option value="socio">Socio · consultazione e chat</option><option value="admin">Amministratore · gestisce archivio e soci</option></select></label>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px"><input type="checkbox" name="field" style="width:auto">Operatore di campo (punti GPS, foto, spedizioni)</label>
       <div class="msg" id="memMsg"></div>
       <div class="foot"><button type="button" class="btn" data-close>Annulla</button><button type="submit" class="btn pri">Salva</button></div>
     </form>
+  </div>
+</div>
+
+<div class="dlg-bg" id="dEnte" role="dialog" aria-modal="true" aria-labelledby="dEnteT">
+  <div class="dlg">
+    <h2 id="dEnteT">Nuovo ente</h2>
+    <form class="f" id="enteForm">
+      <label>Nome dell'ente<input name="name" required maxlength="160"></label>
+      <div class="row"><label>Categoria<select name="cat" id="enteCat"></select></label><label>Ufficio / sezione<input name="office" maxlength="120"></label></div>
+      <label>Indirizzo<input name="address" maxlength="200"></label>
+      <div class="row"><label>Telefono<input name="phone" maxlength="80" inputmode="tel"></label><label>Referente<input name="contact" maxlength="120"></label></div>
+      <label>PEC<input name="pec" type="email" maxlength="120"></label>
+      <label>Email ordinaria<input name="email" type="email" maxlength="120"></label>
+      <label>Sito web<input name="web" type="url" maxlength="200" placeholder="https://…"></label>
+      <label>Note<textarea name="note" maxlength="800"></textarea></label>
+      <div class="row"><label>Verificato il<input name="verified" type="date"></label><label>Fonte della verifica<input name="source" maxlength="160" placeholder="sito istituzionale, telefonata…"></label></div>
+      <div class="msg" id="enteMsg"></div>
+      <div class="foot"><button type="button" class="btn danger" id="enteDel" hidden>Elimina</button><button type="button" class="btn" data-close>Annulla</button><button type="submit" class="btn pri">Salva</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- ======= CAMPO ======= -->
+<div class="dlg-bg" id="dExp" role="dialog" aria-modal="true" aria-labelledby="dExpT">
+  <div class="dlg">
+    <h2 id="dExpT">Nuova spedizione</h2>
+    <form class="f" id="expForm">
+      <label>Titolo<input name="title" required maxlength="140" placeholder="Es. Rilievo rifugio antiaereo via …"></label>
+      <div class="row"><label>Progetto<select name="project" class="prjSel"></select></label>
+        <label>Tipo di uscita<select name="kind"><option value="ipogeo">Ipogeo / cavità</option><option value="edificio">Edificio o struttura militare</option><option value="immersione">Immersione / apnea</option><option value="drone">Volo drone</option><option value="altro">Altro sopralluogo</option></select></label></div>
+      <div class="row"><label>Data<input name="date" type="date" required></label><label>Ora di ritrovo<input name="time" type="time"></label></div>
+      <label>Obiettivo / sito<input name="objective" maxlength="200"></label>
+      <label>Punto di ritrovo<input name="meet" maxlength="200"></label>
+      <div class="row"><label>Capospedizione<input name="leader" maxlength="80"></label><label>Rientro previsto (ora)<input name="back" type="time"></label></div>
+      <label>Partecipanti e ruolo (uno per riga)<textarea name="people" maxlength="1200" placeholder="Mario Rossi – esploratore&#10;Anna Bianchi – assistenza in superficie"></textarea></label>
+      <div class="row"><label>Riferimento a terra<input name="ground" maxlength="80"></label><label>Telefono riferimento<input name="groundTel" maxlength="30" inputmode="tel"></label></div>
+      <label>Autorizzazioni (proprietario, ente, D-Flight, protocollo…)<textarea name="auth" maxlength="1000"></textarea></label>
+      <label>Cartella Drive (foto originali, allegati)<input name="drive" type="url" placeholder="https://drive.google.com/…"></label>
+      <label>Note<textarea name="note" maxlength="1500"></textarea></label>
+      <p class="msg" id="expHint">Alla creazione l'app aggiunge la lista di sicurezza e l'attrezzatura per il tipo di uscita: potrai modificarle.</p>
+      <div class="msg" id="expMsg"></div>
+      <div class="foot"><button type="button" class="btn" data-close>Annulla</button><button type="submit" class="btn pri">Salva</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="dlg-bg" id="dExpV" role="dialog" aria-modal="true" aria-labelledby="xvT">
+  <div class="dlg wide"><div id="xv"></div><div class="foot"><button class="btn" data-close>Chiudi</button></div></div>
+</div>
+
+<div class="dlg-bg" id="dArm" role="dialog" aria-modal="true" aria-labelledby="armT">
+  <div class="dlg narrow">
+    <h2 id="armT">Ingresso nel sito</h2>
+    <p class="msg" id="armPos">Rilevo la posizione…</p>
+    <p style="margin:6px 0 10px;color:var(--muted);font-size:14px">Tra quanto deve scattare l'allarme se non lo disattivi?</p>
+    <div class="chips" id="armChips"></div>
+    <label class="f" style="margin-top:8px"><span style="font-size:12.5px;color:var(--muted)">Oppure minuti</span><input id="armMin" type="number" min="5" max="1440" step="5" inputmode="numeric"></label>
+    <p class="note-box" style="margin-top:12px;font-size:13px">Se allo scadere l'allarme non è disattivato, tutti i soci fondatori ricevono l'avviso nell'app, in chat e con notifica sul telefono, con la tua ultima posizione. Dieci minuti prima ti avvisiamo per prorogare.</p>
+    <div class="msg" id="armMsg"></div>
+    <div class="foot"><button class="btn" data-close>Annulla</button><button class="btn pri" id="armGo" disabled>Entra e attiva l'allarme</button></div>
+  </div>
+</div>
+
+<div class="dlg-bg" id="dPt" role="dialog" aria-modal="true" aria-labelledby="dPtT">
+  <div class="dlg">
+    <h2 id="dPtT">Nuovo punto GPS</h2>
+    <form class="f" id="ptForm">
+      <button type="button" class="btn pri" id="ptGps">📍 Usa la posizione attuale</button>
+      <div class="msg" id="ptGpsMsg"></div>
+      <div class="row"><label>Latitudine<input name="lat" required inputmode="decimal" placeholder="38.0176"></label><label>Longitudine<input name="lng" required inputmode="decimal" placeholder="12.5372"></label></div>
+      <div class="row"><label>Precisione (m)<input name="acc" inputmode="decimal"></label><label>Quota (m)<input name="alt" inputmode="decimal"></label></div>
+      <div class="msg" id="ptUtm"></div>
+      <label>Nome del sito / punto<input name="name" required maxlength="140"></label>
+      <div class="row"><label>Tipo<select name="type"><option value="ingresso">Ingresso</option><option value="riferimento">Riferimento</option><option value="struttura">Reperto / struttura</option><option value="accesso">Accesso mare / decollo drone</option><option value="stimato">Stimato (da fonti)</option></select></label>
+        <label>Progetto<select name="project" class="prjSel"></select></label></div>
+      <div class="row"><label>Codice catalogo<input name="code" maxlength="40" placeholder="SMT-RM-BA-004"></label><label>Spedizione<select name="exp" class="expSel"></select></label></div>
+      <div class="row"><label>Riservatezza<select name="riserv"><option value="soci">Soci</option><option value="direttivo">Solo Direttivo</option></select></label>
+        <label id="ptStLab" hidden>Validazione<select name="status"><option value="da_validare">Da validare</option><option value="validato">Validato</option><option value="scartato">Scartato</option></select></label></div>
+      <label>Fonte<input name="source" maxlength="200" placeholder="rilievo GPS sul posto, carta IGM 1943…"></label>
+      <label>Note<textarea name="note" maxlength="1500"></textarea></label>
+      <div class="msg" id="ptMsg"></div>
+      <div class="foot"><button type="button" class="btn danger" id="ptDel" hidden>Elimina</button><button type="button" class="btn" data-close>Annulla</button><button type="submit" class="btn pri">Salva</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="dlg-bg" id="dPho" role="dialog" aria-modal="true" aria-labelledby="dPhoT">
+  <div class="dlg narrow">
+    <h2 id="dPhoT">Aggiungi foto</h2>
+    <form class="f" id="phoForm">
+      <label>Foto<input name="file" type="file" accept="image/*" required></label>
+      <img id="phoPrev" alt="" hidden style="width:100%;border-radius:8px">
+      <label>Didascalia<input name="caption" maxlength="300"></label>
+      <div class="row"><label>Punto GPS<select name="pt" class="ptSel"></select></label><label>Spedizione<select name="exp" class="expSel"></select></label></div>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px"><input type="checkbox" name="gps" checked style="width:auto">Registra la mia posizione attuale</label>
+      <div class="msg" id="phoMsg">La foto viene ridotta (lato lungo 1600 px) e salvata nell'archivio. Gli originali vanno nella cartella Drive della spedizione.</div>
+      <div class="foot"><button type="button" class="btn" data-close>Annulla</button><button type="submit" class="btn pri" id="phoSave">Carica</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="dlg-bg" id="dPhoV" role="dialog" aria-modal="true">
+  <div class="dlg wide"><img id="pvImg" alt="" style="width:100%;border-radius:8px;background:#000;min-height:120px"><p id="pvCap" style="margin:10px 0 4px"></p><p class="msg" id="pvMeta"></p>
+    <div class="foot"><button class="btn danger" id="pvDel" hidden>Elimina</button><button class="btn" data-close>Chiudi</button></div></div>
+</div>
+
+<div class="dlg-bg" id="dR3d" role="dialog" aria-modal="true" aria-labelledby="r3dT">
+  <div class="dlg wide"><div id="r3dBox"></div><div class="foot"><button class="btn" data-close>Chiudi</button></div></div>
+</div>
+
+<!-- allarme -->
+<div class="abar" id="aBar" hidden></div>
+<div class="aov" id="aOv" hidden role="alertdialog" aria-modal="true" aria-labelledby="aOvT">
+  <div class="aov-in">
+    <div class="aov-ic">!</div>
+    <h2 id="aOvT">ALLARME SPEDIZIONE</h2>
+    <div id="aOvBody"></div>
+    <div class="aov-act" id="aOvAct"></div>
   </div>
 </div>
 
