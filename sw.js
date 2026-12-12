@@ -2,7 +2,7 @@
 const VERSION = "dedalo-v1.4.0";
 const SHELL = [
   "./", "./index.html", "./app.js", "./config.js", "./manifest.webmanifest",
-  "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./seal-96.png", "./fonts/lora.woff", "./enti.json", "./rilievi.json",
+  "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./seal-96.png", "./sigillo.webp", "./fonts/lora.woff", "./enti.json", "./rilievi.json",
 
 ];
 const SDK_HOSTS = ["www.gstatic.com"];

@@ -201,7 +201,7 @@ video{width:100%;border-radius:12px;background:#000;border:1px solid var(--line-
 /* accesso */
 #gate{min-height:100dvh;display:grid;place-items:center;padding:calc(24px + var(--st)) 20px calc(24px + var(--sb))}
 .gate{width:100%;max-width:400px;text-align:center}
-.gate img{width:120px;height:120px;margin:0 auto 14px;display:block;filter:drop-shadow(0 10px 30px rgba(0,0,0,.4))}
+.gate img{width:min(200px,52vw);height:auto;aspect-ratio:436/480;margin:0 auto 18px;display:block;filter:drop-shadow(0 10px 30px rgba(0,0,0,.4))}
 .gate h1{font-size:30px;letter-spacing:.18em}
 .gate .sub{color:var(--muted);font-size:13px;margin:4px 0 24px}
 .gate .card{text-align:left}
@@ -281,7 +281,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
 <!-- ======= ACCESSO ======= -->
 <section id="gate">
   <div class="gate">
-    <img src="seal-96.png" alt="">
+    <img src="sigillo.webp" alt="" width="436" height="480">
     <h1>DEDALO</h1>
     <div class="sub">Esplorazione e Ricerca Storica<br>Archivio riservato ai soci</div>
     <div class="card" id="gateBox"><div class="msg">Avvio…</div></div>
