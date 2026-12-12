@@ -449,6 +449,7 @@ $("#enteDel").onclick = () => { const x = entiEdit; if (!x) return; closeDlg($("
 
 /* ---------- campo: spedizioni, allarme, punti GPS, foto ---------- */
 const PROJECTS = [["sotterranea", "Trapani Sotterranea"], ["thalassa", "Thalassa (relitti)"], ["icaro", "Icaro (drone)"], ["iapige", "Iapige (opere)"],
+  ["castelvetrano", "Castelvetrano (aeroporto 511)"], ["drepanum", "Sistema bellico Drepanum"],
   ["militari", "Strutture militari"], ["torri", "Torri e tonnare"], ["altro", "Altro"]];
 const PT_TYPES = { ingresso: ["Ingresso", "#E07A6A"], riferimento: ["Riferimento", "#6FA8DC"], struttura: ["Reperto / struttura", "#C9963A"], accesso: ["Accesso mare / decollo", "#5FB48B"], stimato: ["Stimato", "#A8B3BC"] };
 const PT_STATUS = { da_validare: "Da validare", validato: "Validato", scartato: "Scartato" };
