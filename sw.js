@@ -1,5 +1,5 @@
 // Service worker: l'app si apre anche senza rete (i dati restano nella cache di Firestore).
-const VERSION = "dedalo-v1.4.2";
+const VERSION = "dedalo-v1.4.3";
 const SHELL = [
   "./", "./index.html", "./app.js", "./config.js", "./manifest.webmanifest",
   "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./seal-96.png", "./moneta.webp", "./fonts/lora.woff", "./enti.json", "./rilievi.json",
@@ -23,7 +23,8 @@ self.addEventListener("fetch", e => {
   if (!same && !sdk) return; // Firestore, Auth, Drive: sempre in rete
   if (same && (req.mode === "navigate" || url.pathname.endsWith(".js") || url.pathname.endsWith(".json"))) {
     // rete prima, cache se offline: gli aggiornamenti arrivano subito
-    e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); return r; })
+    // no-cache: chiede sempre al server la versione aggiornata (GitHub Pages altrimenti la tiene 10 minuti)
+    e.respondWith((req.mode === "navigate" ? fetch(req) : fetch(req.url, { cache: "no-cache" })).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); return r; })
       .catch(() => caches.match(req).then(r => r || caches.match("./index.html"))));
     return;
   }

@@ -1147,24 +1147,24 @@ bellState();
 // Tocca solo i campi che contengono ancora le diciture di allora: le modifiche fatte a mano restano.
 const has = (v, re) => re.test(String(v || ""));
 const POST_COST = [
-  { id: "atto-costitutivo", label: "Atto costitutivo → Firmato il 3/12/2026",
+  { id: "atto-costitutivo", find: d => d.code === "DED-COST-01" || /^atto costitutivo/i.test(d.title || ""), label: "Atto costitutivo → Firmato il 3/12/2026",
     when: d => has(d.version, /da firmare/i) || has(d.note, /^Firma il 3 dicembre/i) || d.status !== "firmato",
     patch: d => ({ status: "firmato", date: "2026-12-03", version: "firmato il 3/12/2026 · " + (String(d.version || "").replace(/da firmare\s*·?\s*/i, "").trim() || "v5"),
       note: "Firmato il 3 dicembre 2026 in Erice (TP), presso IB Consulting S.r.l. (via Cosenza 111); registrato all'Agenzia delle Entrate – U.T. Trapani il 4/12/2026, serie 3, n. 824. Consiglio Direttivo di 5: Caparotta Presidente, Barbano Vicepresidente, Marzano Tesoriere, Grammatico e Mazzeo Consiglieri." + (d.fileUrl ? "" : " Caricare la scansione dell'atto firmato con «Modifica».") }) },
-  { id: "statuto", label: "Statuto → Firmato con l'atto",
+  { id: "statuto", find: d => d.status !== "superato" && (d.code === "DED-COST-02" || /^statuto/i.test(d.title || "")), label: "Statuto → Firmato con l'atto",
     when: d => has(d.note, /da sottoscrivere/i) || d.status !== "firmato",
     patch: d => ({ status: "firmato", date: "2026-12-03", version: "sottoscritto il 3/12/2026 · v3",
       note: "Allegato A all'atto costitutivo, sottoscritto il 3 dicembre 2026 e registrato con l'atto (U.T. Trapani, 4/12/2026, serie 3, n. 824). Art. 13: Vicepresidente e Tesoriere eletti dal Direttivo; Segretario facoltativo." }) },
-  { id: "pacchetto-stampa", label: "Pacchetto di costituzione → usato per la firma",
+  { id: "pacchetto-stampa", find: d => d.code === "DED-COST-04" || /pacchetto di costituzione/i.test(d.title || ""), label: "Pacchetto di costituzione → usato per la firma",
     when: d => !has(d.note, /firma del 3 dicembre/i),
     patch: () => ({ note: "Atto + Statuto + Allegato B in un unico PDF, stampato per la firma del 3 dicembre 2026. Contiene documenti d'identità: solo su Drive." }) },
-  { id: "pratica-ade", label: "Pratica Agenzia delle Entrate → completata",
+  { id: "pratica-ade", find: d => d.code === "DED-ADM-003" || /agenzia delle entrate/i.test(d.title || ""), label: "Pratica Agenzia delle Entrate → completata",
     when: d => has(d.note, /Promemoria per il 4\/12/i),
     patch: () => ({ version: "completata", note: "Pratica completata il 4/12/2026 all'U.T. di Trapani: codice fiscale 93095750811 attribuito e partita IVA aperta (AA7/10); atto e statuto registrati (serie 3, n. 824) con Modello 69 e F24 codice 1550 da 200 €." }) },
-  { id: "tessere-2026", label: "Tessere dei fondatori → consegnate",
+  { id: "tessere-2026", find: d => d.code === "DED-SOC-01" || /tessere/i.test(d.title || ""), label: "Tessere dei fondatori → consegnate",
     when: d => !has(d.note, /consegnate/i),
     patch: d => ({ note: "Stampate e consegnate ai 7 soci fondatori. " + String(d.note || "") }) },
-  { id: "reel-9x16", label: "Reel di presentazione → pubblicato",
+  { id: "reel-9x16", find: d => d.code === "DED-COM-01" || /^reel/i.test(d.title || ""), label: "Reel di presentazione → pubblicato",
     when: d => has(d.note, /Da pubblicare dopo la firma/i),
     patch: d => ({ note: String(d.note || "").replace(/Da pubblicare dopo la firma dell'atto\.?/i, "Pubblicato dopo la firma dell'atto.")
       .replace(/Manca il link Drive al video: aggiungerlo con «Modifica»\.?/i, d.fileUrl || d.drive ? "" : "Manca il video: caricalo con «Modifica» oppure incolla il link Drive.").trim() }) }
@@ -1181,7 +1181,7 @@ function postCostInfo() {
   return p;
 }
 function postCostTodo() {
-  const list = POST_COST.map(x => ({ x, d: docs.find(d => d.id === x.id) })).filter(o => o.d && o.x.when(o.d));
+  const list = POST_COST.map(x => ({ x, d: docs.find(d => d.id === x.id) || docs.find(x.find) })).filter(o => o.d && o.x.when(o.d));
   const ip = postCostInfo();
   return { list, ip };
 }
