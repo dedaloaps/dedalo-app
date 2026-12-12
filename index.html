@@ -381,7 +381,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
   </section>
 
   <section class="panel" id="p-media">
-    <div class="hero"><div><div class="eyebrow">Comunicazione e immagine</div><h1>Video e media</h1><p>Materiali ufficiali di presentazione dell'associazione.</p></div></div>
+    <div class="hero"><div><div class="eyebrow">Comunicazione e immagine</div><h1>Video e media</h1><p>Materiali ufficiali di presentazione dell'associazione.</p></div><button class="btn pri" id="addVid" hidden>+ Aggiungi video</button></div>
     <div id="mediaList"></div>
   </section>
 
@@ -452,7 +452,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
         <label>Stato<select name="status"><option value="bozza">Bozza</option><option value="definitivo">Definitivo</option><option value="firmato">Firmato</option><option value="superato">Superato</option></select></label></div>
       <label>Data<input name="date" type="date"></label>
       <label>Link Google Drive<input name="drive" type="url" placeholder="https://drive.google.com/…"></label>
-      <label id="fileLab" hidden>Oppure carica un file (PDF, immagine, video · max 20 MB)<input name="file" type="file" accept=".pdf,image/*,video/*"></label>
+      <label id="fileLab" hidden>Oppure carica un file (video, PDF, foto o altro · originale, fino a 2 GB)<input name="file" type="file"></label>
       <div class="msg" id="fileNow"></div>
       <label>Note<textarea name="note" maxlength="600"></textarea></label>
       <div class="msg" id="docMsg"></div>

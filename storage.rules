@@ -13,10 +13,10 @@ service firebase.storage {
         || firestore.get(/databases/(default)/documents/members/$(email())).data.role == 'admin');
     }
 
-    // File dell'Archivio: li gestiscono gli amministratori (max 20 MB)
+    // File dell'Archivio e dei Media (video compresi): li gestiscono gli amministratori, originali fino a 2 GB
     match /archivio/{docId}/{file} {
       allow read: if socio();
-      allow create, update: if admin() && request.resource.size < 20 * 1024 * 1024;
+      allow create, update: if admin() && request.resource.size <= 2 * 1024 * 1024 * 1024;
       allow delete: if admin();
     }
 
