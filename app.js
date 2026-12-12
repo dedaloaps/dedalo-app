@@ -1150,17 +1150,17 @@ const POST_COST = [
   { id: "atto-costitutivo", label: "Atto costitutivo → Firmato il 3/12/2026",
     when: d => has(d.version, /da firmare/i) || has(d.note, /^Firma il 3 dicembre/i) || d.status !== "firmato",
     patch: d => ({ status: "firmato", date: "2026-12-03", version: "firmato il 3/12/2026 · " + (String(d.version || "").replace(/da firmare\s*·?\s*/i, "").trim() || "v5"),
-      note: "Firmato il 3 dicembre 2026 in Erice (TP), presso IB Consulting S.r.l., e registrato all'Agenzia delle Entrate. Consiglio Direttivo di 5: Caparotta Presidente, Barbano Vicepresidente, Marzano Tesoriere, Grammatico e Mazzeo Consiglieri." + (d.fileUrl ? "" : " Caricare la scansione dell'atto firmato con «Modifica».") }) },
+      note: "Firmato il 3 dicembre 2026 in Erice (TP), presso IB Consulting S.r.l. (via Cosenza 111); registrato all'Agenzia delle Entrate – U.T. Trapani il 4/12/2026, serie 3, n. 824. Consiglio Direttivo di 5: Caparotta Presidente, Barbano Vicepresidente, Marzano Tesoriere, Grammatico e Mazzeo Consiglieri." + (d.fileUrl ? "" : " Caricare la scansione dell'atto firmato con «Modifica».") }) },
   { id: "statuto", label: "Statuto → Firmato con l'atto",
     when: d => has(d.note, /da sottoscrivere/i) || d.status !== "firmato",
     patch: d => ({ status: "firmato", date: "2026-12-03", version: "sottoscritto il 3/12/2026 · v3",
-      note: "Allegato A all'atto costitutivo, sottoscritto il 3 dicembre 2026 e registrato con l'atto. Art. 13: Vicepresidente e Tesoriere eletti dal Direttivo; Segretario facoltativo." }) },
+      note: "Allegato A all'atto costitutivo, sottoscritto il 3 dicembre 2026 e registrato con l'atto (U.T. Trapani, 4/12/2026, serie 3, n. 824). Art. 13: Vicepresidente e Tesoriere eletti dal Direttivo; Segretario facoltativo." }) },
   { id: "pacchetto-stampa", label: "Pacchetto di costituzione → usato per la firma",
     when: d => !has(d.note, /firma del 3 dicembre/i),
     patch: () => ({ note: "Atto + Statuto + Allegato B in un unico PDF, stampato per la firma del 3 dicembre 2026. Contiene documenti d'identità: solo su Drive." }) },
   { id: "pratica-ade", label: "Pratica Agenzia delle Entrate → completata",
     when: d => has(d.note, /Promemoria per il 4\/12/i),
-    patch: () => ({ version: "completata", note: "Pratica completata: atto e statuto registrati (Modello 69, F24 codice 1550 da 200 €) e codice fiscale dell'associazione attribuito (AA7/10)." }) },
+    patch: () => ({ version: "completata", note: "Pratica completata il 4/12/2026 all'U.T. di Trapani: codice fiscale 93095750811 attribuito e partita IVA aperta (AA7/10); atto e statuto registrati (serie 3, n. 824) con Modello 69 e F24 codice 1550 da 200 €." }) },
   { id: "tessere-2026", label: "Tessere dei fondatori → consegnate",
     when: d => !has(d.note, /consegnate/i),
     patch: d => ({ note: "Stampate e consegnate ai 7 soci fondatori. " + String(d.note || "") }) },
@@ -1174,6 +1174,9 @@ function postCostInfo() {
   if (has(info.denominazione, /APS\s*ETS/i)) p.denominazione = String(info.denominazione).replace(/\s*[–-]\s*APS\s*ETS\s*$/i, "").replace(/\s*APS\s*ETS\s*$/i, "");
   if (!info.costituzione) p.costituzione = "3 dicembre 2026";
   if (!info.luogo) p.luogo = "Erice (TP), presso IB Consulting S.r.l.";
+  if (!info.cf) p.cf = "93095750811";
+  if (!info.piva) p.piva = "Aperta il 4/12/2026 (numero da inserire)";
+  if (!info.email) p.email = "info@dedaloaps.com · PEC info@pec.dedaloaps.com";
   if (!info.runts) p.runts = "Non ancora presentata (fino all'iscrizione il nome non usa la sigla APS ETS)";
   return p;
 }
@@ -1198,7 +1201,7 @@ function renderPostCost() {
       list.forEach(o => batch.set(F.doc(db, "docs", o.d.id), Object.assign(o.x.patch(o.d), { updated: now, by: me.email }), { merge: true }));
       if (Object.keys(ip).length) batch.set(F.doc(db, "info", "assoc"), ip, { merge: true });
       await batch.commit();
-      note(info.cf ? "Dati aggiornati." : "Dati aggiornati. Ora inserisci il codice fiscale: Associazione › Modifica.");
+      note("Dati aggiornati.");
     }, "Aggiorna");
   };
   n.append(b); box.append(n);
