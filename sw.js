@@ -1,8 +1,8 @@
 // Service worker: l'app si apre anche senza rete (i dati restano nella cache di Firestore).
-const VERSION = "dedalo-v1.4.3";
+const VERSION = "dedalo-v1.5.0";
 const SHELL = [
   "./", "./index.html", "./app.js", "./config.js", "./manifest.webmanifest",
-  "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./seal-96.png", "./moneta.webp", "./fonts/lora.woff", "./enti.json", "./rilievi.json",
+  "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./seal-96.png", "./moneta.webp", "./fonts/lora.woff", "./enti.json", "./rilievi.json", "./lavori.json",
 
 ];
 const SDK_HOSTS = ["www.gstatic.com"];
@@ -41,7 +41,7 @@ self.addEventListener("push", e => {
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: "Dedalo", body: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.title || "Dedalo", {
     body: d.body || "", tag: d.tag || "dedalo", renotify: true, requireInteraction: true,
-    vibrate: [500, 200, 500, 200, 500], icon: "icon-192.png", badge: "icon-192.png", data: { url: d.url || "./" }
+    vibrate: [500, 200, 500, 200, 500], icon: "icon-192.png", badge: "icon-192.png", data: { url: d.url || "./", open: d.open || "" }
   }));
 });
 // tocco sulla notifica: porta in primo piano l'app (sulla chat se è un messaggio)

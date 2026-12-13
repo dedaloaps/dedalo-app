@@ -30,6 +30,18 @@ async function push(payload, onlyUid) {
   return ok;
 }
 
+// Avvisi ai soci: il Presidente li scrive nell'app (info/annuncio), qui parte la notifica a tutti i telefoni iscritti
+const anRef = db.doc("info/annuncio"), an = (await anRef.get()).data();
+if (an && an.title && !an.sent) {
+  const mine = await db.runTransaction(async t => { const s = await t.get(anRef); if (!s.exists || s.data().sent) return false; t.update(anRef, { sent: true, sentAt: now }); return true; });
+  if (mine) {
+    const body = String(an.body || "");
+    const n = await push({ title: "Dedalo · " + an.title, body: body.length > 170 ? body.slice(0, 167) + "…" : body, tag: "avviso-" + (an.id || now), url: an.open ? "./#" + an.open : "./#chat", open: an.open || "chat" });
+    await anRef.update({ sentCount: n });
+    console.log("avviso", an.id, "inviato a", n, "telefoni");
+  }
+}
+
 const exps = (await db.collection("expeditions").where("alarm.state", "in", ["armed", "triggered"]).get()).docs;
 for (const d of exps) {
   const x = d.data(), a = x.alarm || {}, left = a.deadline - now;

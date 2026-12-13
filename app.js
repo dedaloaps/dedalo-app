@@ -154,6 +154,7 @@ function listen() {
   }, () => { $("#msgs").textContent = ""; $("#msgs").append(el("div", "day", "Chat non disponibile in questo momento.")); }));
   unsubs.push(F.onSnapshot(F.collection(db, "presence"), s => { presence = s.docs.map(x => Object.assign({ id: x.id }, x.data())); renderOnline(); }, () => {}));
   listenCampo();
+  listenLav();
   unsubs.push(F.onSnapshot(F.collection(db, "enti"), s => { enti = s.docs.map(x => Object.assign({ id: x.id }, x.data())); renderEnti(); },
     e => { enti = []; renderEnti(errMsg(e)); }));
   if (canEdit) unsubs.push(F.onSnapshot(F.collection(db, "members"), s => { members = s.docs.map(x => Object.assign({ id: x.id }, x.data())); renderMembers(); }, () => {}));
@@ -195,7 +196,8 @@ document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("cl
 const tabOn = t => document.querySelector('nav.tabs button[data-tab="' + t + '"]').getAttribute("aria-selected") === "true";
 const openTab = t => { const b = document.querySelector('nav.tabs button[data-tab="' + t + '"]'); if (b && !tabOn(t)) b.click(); };
 if (location.hash === "#chat") openTab("chat");
-if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.open === "chat") openTab("chat"); });
+if (location.hash === "#lavori") setTimeout(() => openLavori("prog"), 0);
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.open === "chat") openTab("chat"); if (e.data && e.data.open === "lavori") openLavori("prog"); });
 
 /* ---------- dialoghi ---------- */
 const openDlg = id => $(id).classList.add("on");
@@ -1206,3 +1208,200 @@ function renderPostCost() {
   };
   n.append(b); box.append(n);
 }
+
+/* ---------- progetti, cronologia e avvisi ai soci ---------- */
+// I contenuti stanno in lavori.json, cifrato (il repository è pubblico).
+// La chiave è in Firestore, info/lavori_key: la leggono solo i soci autorizzati.
+let lav = null, lavKey = "", lavErr = "", lavBusy = false, annuncio = null, asub = "ente";
+const LT = { L: "Fatti", I: "Mail inviate", R: "Risposte", F: "Scadenze", M: "Da inviare", X: "In ritardo" };
+let lavOn = { L: 1, I: 1, R: 1, F: 1, M: 1, X: 1 };
+try { const s = JSON.parse(localStorage.getItem("dedalo-lav-f") || "null"); if (s) lavOn = Object.assign(lavOn, s); } catch (_) {}
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const GG = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+
+function showAsub(s) {
+  asub = s;
+  document.querySelectorAll("#p-assoc .seg button").forEach(x => x.setAttribute("aria-selected", x.dataset.asub === s ? "true" : "false"));
+  ["ente", "prog", "cron"].forEach(k => $("#a-" + k).classList.toggle("on", k === s));
+  if (s !== "ente") loadLav();
+}
+document.querySelectorAll("#p-assoc .seg button").forEach(b => b.onclick = () => showAsub(b.dataset.asub));
+function openLavori(s) { openTab("assoc"); showAsub(s || "prog"); }
+
+function listenLav() {
+  unsubs.push(F.onSnapshot(F.doc(db, "info", "lavori_key"), s => {
+    const k = s.exists() ? String(s.data().k || "") : "";
+    if (k !== lavKey) { lavKey = k; lav = null; }
+    if (asub !== "ente" || canEdit) loadLav(); else renderLav();
+  }, () => {}));
+  unsubs.push(F.onSnapshot(F.doc(db, "info", "annuncio"), s => { annuncio = s.exists() ? s.data() : null; renderNews(); renderLav(); }, () => {}));
+}
+
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function decryptLav(pass) {
+  const r = await fetch("lavori.json", { cache: "no-cache" });
+  if (!r.ok) throw new Error("file non trovato");
+  const j = await r.json();
+  const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64d(j.salt), iterations: j.iter, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(j.iv) }, key, b64d(j.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function loadLav(force) {
+  if (lavBusy || (lav && !force) || !lavKey) { renderLav(); return; }
+  lavBusy = true; renderLav();
+  try { lav = await decryptLav(lavKey); lavErr = ""; }
+  catch (e) { lav = null; lavErr = e && e.name === "OperationError" ? "La chiave salvata non apre il file dei contenuti." : "Contenuti non disponibili (" + ((e && e.message) || e) + ")."; }
+  lavBusy = false; renderLav();
+}
+
+function keyBox(box) {
+  const n = el("div", "note-box");
+  if (lavBusy) { n.textContent = "Caricamento…"; box.append(n); return; }
+  if (!canEdit) { n.textContent = lavBusy ? "Caricamento…" : (lavErr || "Questa sezione non è ancora stata attivata dal Presidente."); box.append(n); return; }
+  n.append(el("div", null, lavErr || "Per attivare Progetti e Cronologia incolla la chiave che ti ha dato Claude. Si inserisce una volta sola: poi la sezione si apre per tutti i soci."));
+  const row = el("div", "toolbar"); row.style.marginTop = "10px";
+  const inp = el("input"); inp.type = "password"; inp.id = box.id + "Key"; inp.placeholder = "Chiave"; inp.autocomplete = "off"; inp.style.cssText = "flex:1 1 200px;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--line-strong);background:rgba(0,0,0,.25)";
+  const b = el("button", "btn pri", "Attiva");
+  const m = el("div", "msg");
+  b.onclick = async () => {
+    const k = inp.value.trim(); if (!k) return; b.disabled = true; m.textContent = "Verifica…"; m.className = "msg";
+    try { lav = await decryptLav(k); await F.setDoc(F.doc(db, "info", "lavori_key"), { k, by: me.email, ts: Date.now() }); lavKey = k; lavErr = ""; renderLav(); }
+    catch (e) { m.textContent = e && e.name === "OperationError" ? "Chiave non valida." : errMsg(e); m.className = "msg err"; b.disabled = false; }
+  };
+  inp.onkeydown = e => { if (e.key === "Enter") b.click(); };
+  row.append(inp, b); n.append(row, m); box.append(n);
+}
+
+// avviso pronto nel file e non ancora mandato: il Presidente lo invia con un tocco
+function pendingBox(box) {
+  if (!canEdit || !lav || !lav.annuncio) return;
+  const a = lav.annuncio;
+  if (annuncio && annuncio.id === a.id) {
+    const n = el("div", "note-box"); n.style.marginBottom = "14px";
+    n.textContent = annuncio.sent ? "Avviso «" + a.title + "» inviato: notifica arrivata a " + (annuncio.sentCount || 0) + " telefoni con le notifiche attive, e messaggio in chat per tutti." : "Avviso «" + a.title + "» pubblicato in chat; la notifica sui telefoni parte entro pochi minuti.";
+    box.append(n); return;
+  }
+  const n = el("div", "note-box"); n.style.marginBottom = "14px";
+  n.append(el("b", null, "Avviso pronto per i soci: " + a.title), el("p", null, a.body));
+  n.lastChild.style.margin = "6px 0 10px";
+  const b = el("button", "btn sm pri", "Invia a tutti i soci"); b.onclick = () => sendAvviso(a, b); n.append(b); box.append(n);
+}
+async function sendAvviso(a, b) {
+  if (b) b.disabled = true;
+  const ts = Date.now(), id = a.id || ("avviso-" + ts);
+  try {
+    await F.setDoc(F.doc(db, "info", "annuncio"), { id, title: a.title, body: a.body, open: a.open || "", ts, by: me.name, sent: false });
+    await F.addDoc(F.collection(db, "chat"), { by: me.id, name: me.name, ts, kind: "msg", text: ("📌 " + a.title + "\n\n" + a.body + (a.open === "lavori" ? "\n\nLi trovate in Associazione › Progetti e Cronologia." : "")).slice(0, 2000) });
+    note("Avviso inviato.");
+  } catch (e) { if (b) { b.disabled = false; b.textContent = "Non riuscito: " + errMsg(e); } }
+}
+function avvisoForm(box) {
+  if (!canEdit) return;
+  const d = el("details"); d.style.marginTop = "22px";
+  const s = el("summary", null, "Nuovo avviso a tutti i soci"); s.style.cssText = "cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center";
+  const t = el("input"); t.id = "avvT"; t.placeholder = "Titolo"; t.maxLength = 80;
+  const x = el("textarea"); x.id = "avvB"; x.rows = 4; x.placeholder = "Testo (arriva in chat e come notifica)"; x.maxLength = 1500;
+  [t, x].forEach(i => i.style.cssText = "width:100%;margin-top:8px;padding:10px 12px;border-radius:8px;border:1px solid var(--line-strong);background:rgba(0,0,0,.25)");
+  const b = el("button", "btn pri", "Invia"); b.style.marginTop = "10px";
+  b.onclick = () => { if (!t.value.trim() || !x.value.trim()) return; confirmBox("Inviare l'avviso a tutti i soci?", t.value.trim(), async () => { await sendAvviso({ title: t.value.trim(), body: x.value.trim() }); t.value = x.value = ""; }, "Invia"); };
+  d.append(s, t, x, b); box.append(d);
+}
+
+function renderNews() {
+  const box = $("#news"); if (!box) return; box.textContent = "";
+  if (!annuncio || !annuncio.id) return;
+  let seen = ""; try { seen = localStorage.getItem("dedalo-news-" + (me ? me.id : "")) || ""; } catch (_) {}
+  if (seen === annuncio.id || Date.now() - (annuncio.ts || 0) > 21 * 864e5) return;
+  const mark = () => { try { localStorage.setItem("dedalo-news-" + (me ? me.id : ""), annuncio.id); } catch (_) {} box.textContent = ""; };
+  const n = el("div", "note-box news");
+  const tx = el("div", "tx"); tx.append(el("b", null, "📌 " + annuncio.title), el("div", null, annuncio.body)); tx.lastChild.style.cssText = "font-size:13.5px;color:var(--muted);margin-top:2px";
+  n.append(tx);
+  if (annuncio.open === "lavori") { const o = el("button", "btn sm pri", "Apri"); o.onclick = () => { mark(); openLavori("prog"); }; n.append(o); }
+  const c = el("button", "btn sm", "Chiudi"); c.onclick = mark; n.append(c);
+  box.append(n);
+}
+
+function renderLav() {
+  const pb = $("#progBox"), cb = $("#cronBox"); if (!pb || !cb) return;
+  pb.textContent = ""; cb.textContent = "";
+  if (!lav) { keyBox(pb); keyBox(cb); return; }
+  pendingBox(pb);
+  // progetti
+  const up = el("p", null, "Sintesi aggiornata al " + fmtDate(lav.updated) + ". Le coordinate dei siti non sono qui: stanno nei punti GPS del Campo."); up.style.cssText = "margin:0 0 14px;color:var(--muted);font-size:13.5px";
+  pb.append(up);
+  const g = el("div", "grid g2");
+  (lav.progetti || []).forEach(p => {
+    const c = el("div", "card prj");
+    c.append(el("h3", null, p.nome));
+    const m = el("div", "meta"); m.append(el("span", "st" + (p.stato === "in corso" ? " ok" : ""), p.stato), el("span", null, p.comparto)); c.append(m);
+    c.append(el("p", null, p.sintesi));
+    if (p.prossimo) { const nx = el("div", "nx"); nx.append(el("b", null, "Prossimo passo: "), document.createTextNode(p.prossimo)); c.append(nx); }
+    g.append(c);
+  });
+  pb.append(g);
+  avvisoForm(pb);
+  renderCron(cb);
+}
+
+function renderCron(box) {
+  const pd = s => { const a = s.split("-").map(Number); return new Date(a[0], a[1] - 1, a[2] || 15); };
+  const k = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const now = new Date(); now.setHours(0, 0, 0, 0); const tk = k(now), tm = tk.slice(0, 7);
+  const kp = el("div", "kp");
+  const t0 = new Date(2026, 11, 3), days = Math.round((now - t0) / 864e5);
+  [[String(days), "giorni dall'atto costitutivo"]].concat((lav.kpi || []).map(x => [x[1], x[0]])).forEach(([v, l]) => { const d = el("div"); d.append(el("b", null, v), el("span", null, l)); kp.append(d); });
+  box.append(kp);
+  const fc = el("div", "fch");
+  Object.keys(LT).forEach(t => { const b = el("button"); b.setAttribute("aria-pressed", lavOn[t] ? "true" : "false"); b.append(el("span", "dt d" + t), document.createTextNode(LT[t]));
+    b.onclick = () => { lavOn[t] = lavOn[t] ? 0 : 1; try { localStorage.setItem("dedalo-lav-f", JSON.stringify(lavOn)); } catch (_) {} renderLav(); }; fc.append(b); });
+  const go = el("button", null, "Vai a oggi"); go.onclick = () => { const o = $("#lavOggi"); if (o) o.scrollIntoView({ behavior: "smooth", block: "center" }); }; fc.append(go);
+  box.append(fc);
+  const ev = (lav.eventi || []).map((e, i) => ({ d: e[0], t: e[1], h: e[2], n: e[3], i, date: pd(e[0]), day: e[0].length > 7 }))
+    .filter(e => lavOn[e.t === "K" ? "L" : e.t]).sort((a, b) => a.date - b.date || (b.day - a.day) || a.i - b.i);
+  const months = {}; ev.forEach(e => (months[e.d.slice(0, 7)] = months[e.d.slice(0, 7)] || []).push(e));
+  if (!months[tm]) months[tm] = [];
+  let placed = false;
+  Object.keys(months).sort().forEach(mk => {
+    const [y, m] = mk.split("-").map(Number), it = months[mk];
+    const sec = el("section", "mo"); sec.id = "mo-" + mk;
+    const left = el("div"); left.append(el("h2", null, MESI[m - 1][0].toUpperCase() + MESI[m - 1].slice(1) + " " + y));
+    const cal = el("div", "mcal"); ["L", "M", "M", "G", "V", "S", "D"].forEach(x => cal.append(el("span", "h", x)));
+    const off = (new Date(y, m - 1, 1).getDay() + 6) % 7, nd = new Date(y, m, 0).getDate(), by = {};
+    it.filter(e => e.day).forEach(e => (by[e.date.getDate()] = by[e.date.getDate()] || []).push(e.t));
+    for (let i = 0; i < off; i++) cal.append(el("span"));
+    for (let d = 1; d <= nd; d++) {
+      const dk = k(new Date(y, m - 1, d)), ts = by[d];
+      const c = el(ts ? "button" : "span", dk === tk ? "td" : null, String(d));
+      if (ts) { const dots = el("i"); [...new Set(ts)].slice(0, 3).forEach(t => dots.append(el("em", "dt d" + t))); c.append(dots); c.setAttribute("aria-label", d + " " + MESI[m - 1] + ": " + ts.length + " voci"); c.onclick = () => { const t = box.querySelector('[data-k="' + dk + '"]'); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }; }
+      cal.append(c);
+    }
+    left.append(cal);
+    const list = el("div");
+    const oggi = () => { const o = el("div", "oggi", "Oggi, " + now.getDate() + " " + MESI[now.getMonth()]); o.id = "lavOggi"; return o; };
+    it.forEach(e => {
+      if (!placed && mk === tm && e.day && k(e.date) > tk) { list.append(oggi()); placed = true; }
+      const a = el("article", "ev" + (e.t === "K" ? " key" : "")); if (e.day) a.dataset.k = e.d;
+      const w = el("div", "w", e.day ? e.date.getDate() + " " + MESI[e.date.getMonth()].slice(0, 3) : MESI[e.date.getMonth()].slice(0, 3));
+      w.append(el("small", null, e.day ? GG[e.date.getDay()] : "nel mese"));
+      const body = el("div"); const h = el("h3"); h.append(el("span", "dt d" + e.t), document.createTextNode(e.h)); body.append(h);
+      if (e.n) body.append(el("p", null, e.n));
+      a.append(w, body); list.append(a);
+    });
+    if (!placed && mk === tm) { list.append(oggi()); placed = true; }
+    if (!it.length) list.append(el("div", "empty", "Nessuna voce con i filtri scelti."));
+    sec.append(left, list); box.append(sec);
+  });
+  if ((lav.dopoRunts || []).length) {
+    const h = el("h2", null, "Dopo l'iscrizione al RUNTS"); h.style.cssText = "font-size:19px;margin:26px 0 6px";
+    const p = el("p", null, "Lettere in italiano già pronte, che partono a firma Dedalo quando l'associazione sarà iscritta."); p.style.cssText = "margin:0 0 12px;color:var(--muted);font-size:13.5px";
+    const g = el("div", "grid g2");
+    lav.dopoRunts.forEach(([t, xs]) => { const c = el("div", "card"); c.append(el("h3", null, t)); c.firstChild.style.cssText = "font-size:16px;margin-bottom:8px"; const ul = el("ul", "rl"); xs.forEach(x => ul.append(el("li", null, x))); c.append(ul); g.append(c); });
+    box.append(h, p, g);
+  }
+  if ((lav.attesa || []).length) {
+    const c = el("div", "card"); c.style.marginTop = "14px"; c.append(el("h3", null, "In attesa di risposta")); c.firstChild.style.cssText = "font-size:16px;margin-bottom:8px";
+    const ul = el("ul", "rl"); lav.attesa.forEach(x => ul.append(el("li", null, x))); c.append(ul); box.append(c);
+  }
+}
+renderLav();
