@@ -1222,7 +1222,7 @@ const GG = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
 function showAsub(s) {
   asub = s;
   document.querySelectorAll("#p-assoc .seg button").forEach(x => x.setAttribute("aria-selected", x.dataset.asub === s ? "true" : "false"));
-  ["ente", "prog", "cron"].forEach(k => $("#a-" + k).classList.toggle("on", k === s));
+  ["ente", "prog", "bandi", "cron"].forEach(k => $("#a-" + k).classList.toggle("on", k === s));
   if (s !== "ente") loadLav();
 }
 document.querySelectorAll("#p-assoc .seg button").forEach(b => b.onclick = () => showAsub(b.dataset.asub));
@@ -1323,9 +1323,10 @@ function renderNews() {
 }
 
 function renderLav() {
-  const pb = $("#progBox"), cb = $("#cronBox"); if (!pb || !cb) return;
-  pb.textContent = ""; cb.textContent = "";
-  if (!lav) { keyBox(pb); keyBox(cb); return; }
+  const pb = $("#progBox"), cb = $("#cronBox"), bb = $("#bandiBox"); if (!pb || !cb || !bb) return;
+  pb.textContent = ""; cb.textContent = ""; bb.textContent = "";
+  if (!lav) { keyBox(pb); keyBox(bb); keyBox(cb); return; }
+  renderBandi(bb);
   pendingBox(pb);
   // progetti
   const up = el("p", null, "Sintesi aggiornata al " + fmtDate(lav.updated) + ". Le coordinate dei siti non sono qui: stanno nei punti GPS del Campo."); up.style.cssText = "margin:0 0 14px;color:var(--muted);font-size:13.5px";
@@ -1405,3 +1406,20 @@ function renderCron(box) {
   }
 }
 renderLav();
+
+function renderBandi(box) {
+  const bs = lav.bandi || [];
+  if (!bs.length) { box.append(el("div", "empty", "Nessun bando in elenco.")); return; }
+  if (lav.bandiNota) { const p = el("p", null, lav.bandiNota); p.style.cssText = "margin:0 0 14px;color:var(--muted);font-size:13.5px"; box.append(p); }
+  const ord = { "previsto": 0, "da decidere": 1, "da monitorare": 2 };
+  const g = el("div", "grid g2");
+  bs.slice().sort((a, b) => (ord[a.stato] ?? 3) - (ord[b.stato] ?? 3)).forEach(x => {
+    const c = el("div", "card prj bnd");
+    c.append(el("h3", null, x.nome));
+    const m = el("div", "meta"); m.append(el("span", "st" + (x.stato === "previsto" ? " ok" : /non accessibile/.test(x.stato) ? " no" : ""), x.stato)); c.append(m);
+    [["Scadenza", x.scad], ["Ruolo di Dedalo", x.ruolo], ["Importo", x.importo]].forEach(([k, v]) => { if (!v) return; const r = el("div", "meta"); r.append(el("span", null, k + ":"), el("b", null, v)); c.append(r); });
+    if (x.note) c.append(el("div", "nx", x.note));
+    g.append(c);
+  });
+  box.append(g);
+}

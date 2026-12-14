@@ -274,6 +274,8 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
 .ev.key{border-color:var(--bronze);background:rgba(201,150,58,.12)}
 .oggi{display:flex;align-items:center;gap:10px;color:var(--bronze);font-weight:700;font-size:13px;margin:6px 0 12px}
 .oggi::before,.oggi::after{content:"";flex:1;height:2px;background:var(--bronze)}
+.bnd .meta b{color:var(--ink);font-weight:600}
+.st.no{border-color:var(--err);color:var(--err)}
 .rl{margin:0;padding-left:18px;font-size:14px;display:grid;gap:4px}
 .map{height:340px;border-radius:var(--radius);border:1px solid var(--line);margin:4px 0 10px;background:#0b2233}
 .exp-row{align-items:center}.exp-row .msg{flex:1}
@@ -407,9 +409,10 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
       <button class="btn" id="editInfo" hidden>Modifica dati</button>
     </div>
     <div class="seg" role="tablist" aria-label="Sezioni dell'associazione">
-      <button data-asub="ente" aria-selected="true">Scheda ente</button><button data-asub="prog" aria-selected="false">Progetti</button><button data-asub="cron" aria-selected="false">Cronologia</button>
+      <button data-asub="ente" aria-selected="true">Scheda ente</button><button data-asub="prog" aria-selected="false">Progetti</button><button data-asub="bandi" aria-selected="false">Bandi</button><button data-asub="cron" aria-selected="false">Cronologia</button>
     </div>
     <div class="sub" id="a-prog"><div id="progBox"></div></div>
+    <div class="sub" id="a-bandi"><div id="bandiBox"></div></div>
     <div class="sub" id="a-cron"><div id="cronBox"></div></div>
     <div class="sub on" id="a-ente">
     <div class="grid g2">
