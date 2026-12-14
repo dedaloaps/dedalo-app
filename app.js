@@ -299,15 +299,19 @@ async function delDoc(d) {
 function renderMedia() {
   const box = $("#mediaList"); box.textContent = "";
   const items = docs.filter(d => d.cat === "media" && d.status !== "superato");
-  if (!items.length) { box.append(el("div", "empty", "Nessun materiale caricato.")); return; }
+  // reel ufficiale da 90" con la colonna sonora: è dentro l'app, quindi c'è sempre
+  const REEL = new URL("reel-9x16.mp4", location.href).href;
+  const isReel = d => d.code === "DED-COM-01" || /^reel/i.test(d.title || "");
+  if (!items.some(isReel)) items.unshift({ cat: "media", code: "DED-COM-01", title: "Reel di presentazione 9:16 · 90\"", version: "v11 con musica", note: "Video ufficiale di presentazione di Dedalo, con la colonna sonora originale." });
   items.forEach(d => {
     const w = el("div", "reel card");
-    const fu = safeHttps(d.fileUrl);
-    if (fu && isVideo(d)) { const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.preload = "metadata"; v.src = fu + "#t=0.1"; w.append(v); }
+    const local = isReel(d) && !safeHttps(d.fileUrl);
+    const fu = local ? REEL : safeHttps(d.fileUrl);
+    if (fu && (local || isVideo(d))) { const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.preload = "metadata"; v.src = fu + "#t=0.1"; w.append(v); }
     const t = el("div"); t.append(el("div", "eyebrow", CATMAP[d.cat] || ""), el("h2", null, d.title));
     const m = el("p", null, [d.version, fmtDate(d.date)].filter(Boolean).join(" · ")); m.style.color = "var(--muted)"; t.append(m);
     if (d.note) t.append(el("p", null, d.note));
-    const dr = safeHttps(d.drive) || fu;
+    const dr = safeHttps(d.drive) || (local ? "" : fu);
     if (dr) { const a = el("a", "btn sm", fu && !d.drive ? "Apri a schermo intero" : "Apri su Drive"); a.href = dr; a.target = "_blank"; a.rel = "noopener"; t.append(a); }
     w.append(t); box.append(w);
   });

@@ -1,5 +1,5 @@
 // Service worker: l'app si apre anche senza rete (i dati restano nella cache di Firestore).
-const VERSION = "dedalo-v1.5.2";
+const VERSION = "dedalo-v1.5.3";
 const SHELL = [
   "./", "./index.html", "./app.js", "./config.js", "./manifest.webmanifest",
   "./sigillo-180.png", "./sigillo-192.png", "./sigillo-512.png", "./sigillo-96.png", "./favicon.ico", "./moneta.webp", "./fonts/lora.woff", "./enti.json", "./rilievi.json", "./lavori.json",
@@ -21,6 +21,7 @@ self.addEventListener("fetch", e => {
   const same = url.origin === self.location.origin;
   const sdk = SDK_HOSTS.includes(url.hostname) && (url.hostname !== "www.gstatic.com" || url.pathname.startsWith("/firebasejs/"));
   if (!same && !sdk) return; // Firestore, Auth, Drive: sempre in rete
+  if (same && url.pathname.endsWith(".mp4")) return; // video: direttamente dal server (serve lo streaming a pezzi)
   if (same && (req.mode === "navigate" || url.pathname.endsWith(".js") || url.pathname.endsWith(".json"))) {
     // rete prima, cache se offline: gli aggiornamenti arrivano subito
     // no-cache: chiede sempre al server la versione aggiornata (GitHub Pages altrimenti la tiene 10 minuti)
