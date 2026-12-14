@@ -531,7 +531,7 @@ async function renderPush() {
   const n = el("div", "note-box"); n.style.marginBottom = "14px";
   if (!ok) { n.append(document.createTextNode(/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? "Per ricevere gli allarmi su iPhone installa l'app: Safari › Condividi › Aggiungi alla schermata Home, poi aprila dall'icona e torna qui." : "Questo browser non riceve notifiche: gli allarmi compariranno solo con l'app aperta.")); box.append(n); return; }
   let subd = false; try { const r = await navigator.serviceWorker.ready; subd = !!(await r.pushManager.getSubscription()) && Notification.permission === "granted"; } catch (_) {}
-  if (subd) { n.append(document.createTextNode("🔔 Notifiche di allarme attive su questo telefono. ")); const t = el("button", "btn sm", "Prova"); t.onclick = () => navigator.serviceWorker.ready.then(r => r.showNotification("Dedalo · prova", { body: "Le notifiche di allarme funzionano.", icon: "icon-192.png", vibrate: [300, 100, 300] })); n.append(t); box.append(n); return; }
+  if (subd) { n.append(document.createTextNode("🔔 Notifiche di allarme attive su questo telefono. ")); const t = el("button", "btn sm", "Prova"); t.onclick = () => navigator.serviceWorker.ready.then(r => r.showNotification("Dedalo · prova", { body: "Le notifiche di allarme funzionano.", icon: "sigillo-192.png", vibrate: [300, 100, 300] })); n.append(t); box.append(n); return; }
   if (Notification.permission === "denied") { n.append(document.createTextNode("Notifiche bloccate: abilitale nelle impostazioni del telefono (Notifiche › Dedalo) per ricevere gli allarmi.")); box.append(n); return; }
   if (!pushKey) { n.append(document.createTextNode("Notifiche di allarme: il servizio si attiva al primo avvio del controllo automatico (GitHub). Poi qui comparirà il pulsante «Attiva».")); box.append(n); return; }
   n.append(document.createTextNode("Attiva le notifiche: se un socio in spedizione non disattiva l'allarme, il telefono ti avvisa anche con l'app chiusa. "));
@@ -729,7 +729,7 @@ function beep() {
   if (navigator.vibrate) navigator.vibrate([400, 150, 400]);
 }
 function stopSound() { if (sounding && sounding.iv) clearInterval(sounding.iv); if (sounding) sounding.iv = null; }
-function localNotify(title, body, tag) { if ("Notification" in window && Notification.permission === "granted") navigator.serviceWorker.ready.then(r => r.showNotification(title, { body, tag, renotify: true, requireInteraction: true, icon: "icon-192.png", vibrate: [500, 200, 500, 200, 500] })).catch(() => {}); }
+function localNotify(title, body, tag) { if ("Notification" in window && Notification.permission === "granted") navigator.serviceWorker.ready.then(r => r.showNotification(title, { body, tag, renotify: true, requireInteraction: true, icon: "sigillo-192.png", vibrate: [500, 200, 500, 200, 500] })).catch(() => {}); }
 async function trigger(x) {
   try {
     const won = await F.runTransaction(db, async t => { const s = await t.get(F.doc(db, "expeditions", x.id)); const a = s.exists() ? s.data().alarm || {} : {};
