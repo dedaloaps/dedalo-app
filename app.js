@@ -1124,7 +1124,7 @@ function notifyNew() {
   const m = fresh.at(-1), unread = chatMsgs.filter(x => x.by !== me.id && (Number(x.ts) || 0) > getRead()).length;
   const body = m.kind === "file" ? "📎 " + (m.fileName || "File") : m.kind === "call" ? "Ha avviato una videochiamata" : String(m.text || "").slice(0, 180);
   const title = (m.name || "Socio") + (unread > 1 ? " · " + unread + " messaggi nuovi" : "");
-  const opt = { body, tag: "dedalo-chat", renotify: true, icon: "icon-192.png", badge: "seal-96.png", data: { open: "chat", url: "./#chat" } };
+  const opt = { body, tag: "dedalo-chat", renotify: true, icon: "sigillo-192.png", badge: "sigillo-96.png", data: { open: "chat", url: "./#chat" } };
   if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opt)).catch(() => {});
   else try { const nt = new Notification(title, opt); nt.onclick = () => { focus(); openTab("chat"); nt.close(); }; } catch (_) {}
 }
