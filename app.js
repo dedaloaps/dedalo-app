@@ -1288,7 +1288,7 @@ function pendingBox(box) {
   }
   const n = el("div", "note-box"); n.style.marginBottom = "14px";
   n.append(el("b", null, "Avviso pronto per i soci: " + a.title), el("p", null, a.body));
-  n.lastChild.style.margin = "6px 0 10px";
+  n.lastChild.style.cssText = "margin:6px 0 10px;white-space:pre-line";
   const b = el("button", "btn sm pri", "Invia a tutti i soci"); b.onclick = () => sendAvviso(a, b); n.append(b); box.append(n);
 }
 async function sendAvviso(a, b) {
@@ -1319,7 +1319,7 @@ function renderNews() {
   if (seen === annuncio.id || Date.now() - (annuncio.ts || 0) > 21 * 864e5) return;
   const mark = () => { try { localStorage.setItem("dedalo-news-" + (me ? me.id : ""), annuncio.id); } catch (_) {} box.textContent = ""; };
   const n = el("div", "note-box news");
-  const tx = el("div", "tx"); tx.append(el("b", null, "📌 " + annuncio.title), el("div", null, annuncio.body)); tx.lastChild.style.cssText = "font-size:13.5px;color:var(--muted);margin-top:2px";
+  const tx = el("div", "tx"); tx.append(el("b", null, "📌 " + annuncio.title), el("div", null, annuncio.body)); tx.lastChild.style.cssText = "font-size:13.5px;color:var(--muted);margin-top:2px;white-space:pre-line";
   n.append(tx);
   if (annuncio.open === "lavori") { const o = el("button", "btn sm pri", "Apri"); o.onclick = () => { mark(); openLavori("prog"); }; n.append(o); }
   const c = el("button", "btn sm", "Chiudi"); c.onclick = mark; n.append(c);
