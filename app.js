@@ -1181,7 +1181,7 @@ function postCostInfo() {
   if (!info.costituzione) p.costituzione = "3 dicembre 2026";
   if (!info.luogo) p.luogo = "Erice (TP), presso IB Consulting S.r.l.";
   if (!info.cf) p.cf = "93095750811";
-  if (!info.piva) p.piva = "Aperta il 4/12/2026 (numero da inserire)";
+  if (!info.piva || has(info.piva, /da inserire/i)) p.piva = "02984120812 (attribuita il 4/12/2026, U.T. Trapani)";
   if (!info.email) p.email = "info@dedaloaps.com · PEC info@pec.dedaloaps.com";
   if (!info.runts) p.runts = "Non ancora presentata (fino all'iscrizione il nome non usa la sigla APS ETS)";
   return p;
