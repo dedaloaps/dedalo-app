@@ -144,7 +144,7 @@ function listen() {
   unsubs.push(F.onSnapshot(F.collection(db, "docs"), { includeMetadataChanges: true }, s => {
     docs = s.docs.map(x => Object.assign({ id: x.id }, x.data()));
     if (!s.metadata.fromCache) { clearTimeout(timer); note(""); }
-    renderChips(); renderList(); renderMedia(); renderPostCost();
+    renderChips(); renderList(); renderMedia(); renderPostCost(); renderNewDocs();
   }, e => { clearTimeout(timer); note("Impossibile leggere l'archivio (" + errMsg(e) + ")."); }));
   unsubs.push(F.onSnapshot(F.doc(db, "info", "assoc"), s => { info = s.exists() ? s.data() : {}; renderInfo(); renderPostCost(); }, () => {}));
   unsubs.push(F.onSnapshot(F.doc(db, "info", "call"), s => { callUrl = s.exists() ? String(s.data().url || "") : ""; }, () => {}));
@@ -1213,6 +1213,35 @@ function renderPostCost() {
   n.append(b); box.append(n);
 }
 
+/* ---------- documenti nuovi da aggiungere all'archivio ---------- */
+// L'elenco sta in lavori.json (cifrato, campo docsNuovi): nel codice pubblico non ci sono titoli né link.
+// Il Presidente li aggiunge con un tocco; le versioni precedenti trovate in archivio passano a «Superato».
+function newDocsTodo() {
+  if (!canEdit || !lav || !Array.isArray(lav.docsNuovi)) return { add: [], old: [] };
+  const add = lav.docsNuovi.filter(n => !docs.some(d => d.id === n.id));
+  const ids = lav.docsNuovi.map(n => n.id), old = [];
+  lav.docsNuovi.forEach(n => { if (!n.supera) return; const re = new RegExp(n.supera, "i");
+    docs.forEach(d => { if (!ids.includes(d.id) && d.status !== "superato" && re.test((d.title || "") + " " + (d.code || "")) && !old.includes(d)) old.push(d); }); });
+  return { add, old };
+}
+function renderNewDocs() {
+  const box = $("#newDocs"); if (!box) return; box.textContent = "";
+  const { add, old } = newDocsTodo(); if (!add.length && !old.length) return;
+  const n = el("div", "note-box");
+  n.append(document.createTextNode(add.length ? add.length + (add.length === 1 ? " documento nuovo da aggiungere all'archivio. " : " documenti nuovi da aggiungere all'archivio. ") : old.length + " versioni precedenti da segnare come superate. "));
+  const b = el("button", "btn sm pri", add.length ? "Aggiungi" : "Aggiorna");
+  b.onclick = () => {
+    const righe = add.map(x => "• " + x.title + (x.version ? " (" + x.version + ")" : "")).concat(old.map(d => "• Superato: " + d.title + (d.version ? " (" + d.version + ")" : "")));
+    confirmBox("Aggiornare l'archivio?", righe.join("\n"), async () => {
+      const batch = F.writeBatch(db), now = new Date().toISOString();
+      add.forEach(x => { const d = Object.assign({}, x); delete d.id; delete d.supera; batch.set(F.doc(db, "docs", x.id), Object.assign(d, { updated: now, by: me.email })); });
+      old.forEach(d => batch.set(F.doc(db, "docs", d.id), { status: "superato", updated: now, by: me.email }, { merge: true }));
+      await batch.commit(); note("Archivio aggiornato.");
+    }, "Aggiorna");
+  };
+  n.append(b); box.append(n);
+}
+
 /* ---------- progetti, cronologia e avvisi ai soci ---------- */
 // I contenuti stanno in lavori.json, cifrato (il repository è pubblico).
 // La chiave è in Firestore, info/lavori_key: la leggono solo i soci autorizzati.
@@ -1254,7 +1283,7 @@ async function decryptLav(pass) {
 async function loadLav(force) {
   if (lavBusy || (lav && !force) || !lavKey) { renderLav(); return; }
   lavBusy = true; renderLav();
-  try { lav = await decryptLav(lavKey); lavErr = ""; }
+  try { lav = await decryptLav(lavKey); lavErr = ""; renderNewDocs(); }
   catch (e) { lav = null; lavErr = e && e.name === "OperationError" ? "La chiave salvata non apre il file dei contenuti." : "Contenuti non disponibili (" + ((e && e.message) || e) + ")."; }
   lavBusy = false; renderLav();
 }
