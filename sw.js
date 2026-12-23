@@ -1,5 +1,5 @@
 // Service worker: l'app si apre anche senza rete (i dati restano nella cache di Firestore).
-const VERSION = "dedalo-v1.6.0";
+const VERSION = "dedalo-v1.6.1";
 const SHELL = [
   "./", "./index.html", "./app.js", "./config.js", "./manifest.webmanifest",
   "./sigillo-180.png", "./sigillo-192.png", "./sigillo-512.png", "./sigillo-96.png", "./favicon.ico", "./moneta.webp", "./fonts/lora.woff", "./enti.json", "./rilievi.json", "./lavori.json",

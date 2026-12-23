@@ -1175,15 +1175,18 @@ const POST_COST = [
     patch: d => ({ note: String(d.note || "").replace(/Da pubblicare dopo la firma dell'atto\.?/i, "Pubblicato dopo la firma dell'atto.")
       .replace(/Manca il link Drive al video: aggiungerlo con «Modifica»\.?/i, d.fileUrl || d.drive ? "" : "Manca il video: caricalo con «Modifica» oppure incolla il link Drive.").trim() }) }
 ];
+// Denominazione abbreviata dello statuto (art. 1) e decreto di iscrizione della Regione Siciliana.
+const UFF = { denominazione: "Dedalo Esplorazione e Ricerca Storica APS ETS",
+  runts: "Rep. n. 186926, sezione Associazioni di promozione sociale (D.R.S. n. 4797 del 23/12/2026)" };
 function postCostInfo() {
   const p = {};
-  if (has(info.denominazione, /APS\s*ETS/i)) p.denominazione = String(info.denominazione).replace(/\s*[–-]\s*APS\s*ETS\s*$/i, "").replace(/\s*APS\s*ETS\s*$/i, "");
+  if (info.denominazione !== UFF.denominazione) p.denominazione = UFF.denominazione;
   if (!info.costituzione) p.costituzione = "3 dicembre 2026";
   if (!info.luogo) p.luogo = "Erice (TP), presso IB Consulting S.r.l.";
   if (!info.cf) p.cf = "93095750811";
   if (!info.piva || has(info.piva, /da inserire/i)) p.piva = "02984120812 (attribuita il 4/12/2026, U.T. Trapani)";
   if (!info.email) p.email = "info@dedaloaps.com · PEC info@pec.dedaloaps.com";
-  if (!info.runts) p.runts = "Non ancora presentata (fino all'iscrizione il nome non usa la sigla APS ETS)";
+  if (!has(info.runts, /186926/)) p.runts = UFF.runts;
   return p;
 }
 function postCostTodo() {
@@ -1197,12 +1200,12 @@ function renderPostCost() {
   const { list, ip } = postCostTodo();
   if (!list.length && !Object.keys(ip).length) return;
   const n = el("div", "note-box");
-  n.append(document.createTextNode("L'associazione è costituita (3 dicembre 2026), ma " + (list.length + (Object.keys(ip).length ? 1 : 0)) + " schede sono ancora ferme a prima della firma. "));
+  n.append(document.createTextNode((list.length + (Object.keys(ip).length ? 1 : 0)) + (list.length + (Object.keys(ip).length ? 1 : 0) === 1 ? " scheda da aggiornare: " : " schede da aggiornare: ") + (Object.keys(ip).length ? "nome ufficiale, iscrizione al RUNTS e dati dell'associazione. " : "documenti della costituzione. ")));
   const b = el("button", "btn sm pri", "Aggiorna ora");
   b.onclick = () => {
     const righe = list.map(o => "• " + o.x.label);
     if (Object.keys(ip).length) righe.push("• Scheda Associazione: " + Object.keys(ip).map(k => (INFO_FIELDS.find(f => f[0] === k) || [k, k])[1]).join(", "));
-    confirmBox("Aggiornare i dati dopo la costituzione?", righe.join("\n"), async () => {
+    confirmBox("Aggiornare i dati dell'associazione?", righe.join("\n"), async () => {
       const batch = F.writeBatch(db), now = new Date().toISOString();
       list.forEach(o => batch.set(F.doc(db, "docs", o.d.id), Object.assign(o.x.patch(o.d), { updated: now, by: me.email }), { merge: true }));
       if (Object.keys(ip).length) batch.set(F.doc(db, "info", "assoc"), ip, { merge: true });
