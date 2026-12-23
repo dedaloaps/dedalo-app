@@ -361,7 +361,8 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
         <h1>Archivio documentale</h1>
         <p>Atti, statuto, regolamenti, verbali e tutto il materiale dell'associazione.</p>
       </div>
-      <button class="btn pri" id="addBtn" hidden>+ Aggiungi documento</button>
+      <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" id="impBtn" hidden>Importa aggiornamento</button><button class="btn pri" id="addBtn" hidden>+ Aggiungi documento</button></div>
+      <input type="file" id="impFile" accept=".json,application/json,.pdf,application/pdf" multiple hidden aria-label="File di aggiornamento">
     </div>
     <div class="banner" id="loadNote"></div>
     <div class="banner" id="postCost"></div>

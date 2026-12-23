@@ -58,6 +58,10 @@ Il database è **Firebase** (Google), piano gratuito **Spark**: accesso con emai
 
 Sostituisci i file sul repository (o su Aruba). Per forzare l'aggiornamento sui telefoni cambia il numero in `sw.js` (`dedalo-v1.0.0` → `dedalo-v1.0.1`).
 
+## Importare un file di aggiornamento
+
+*Archivio › Importa aggiornamento* (solo amministratori) apre un file `.json` di tipo `dedalo-aggiornamento`: aggiunge i documenti, segna come superate le versioni precedenti e aggiunge voci alla Cronologia. I PDF indicati nel file, se scelti insieme al `.json`, vengono caricati nell'app. Prima di salvare mostra l'elenco delle modifiche. Il file contiene titoli e link: **non va caricato nel repository**, che è pubblico.
+
 ## Notifiche e numero sull'icona
 
 - Nella Chat tocca la **campanella** e consenti le notifiche. Da quel momento l'icona di Dedalo sulla Home mostra il **numero dei messaggi non letti** (anche la scheda *Chat* ha il contatore) e arriva una notifica quando qualcuno scrive mentre l'app è aperta in secondo piano.

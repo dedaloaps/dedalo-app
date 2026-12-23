@@ -132,7 +132,7 @@ async function start(u) {
   canEdit = me.role === "admin"; fieldOp = canEdit || me.field;
   $("#gate").hidden = true; $("#app").hidden = false;
   $("#role").textContent = canEdit ? "Amministratore" : "Socio"; $("#role").classList.toggle("ed", canEdit);
-  $("#addBtn").hidden = $("#addVid").hidden = $("#editInfo").hidden = $("#tabSoci").hidden = $("#addEnte").hidden = !canEdit;
+  $("#addBtn").hidden = $("#impBtn").hidden = $("#addVid").hidden = $("#editInfo").hidden = $("#tabSoci").hidden = $("#addEnte").hidden = !canEdit;
   $("#fileLab").hidden = !STORAGE_ENABLED;
   document.querySelectorAll(".fo").forEach(b => b.hidden = !fieldOp);
   listen();
@@ -1242,9 +1242,67 @@ function renderNewDocs() {
   n.append(b); box.append(n);
 }
 
+/* ---------- file di aggiornamento (solo amministratori) ---------- */
+// Il Presidente apre dal telefono un file .json preparato con Claude: aggiunge i documenti all'archivio,
+// segna come superate le versioni precedenti e aggiunge le voci alla cronologia. Il file non sta nel repository pubblico.
+const AGG_DOC = ["title", "code", "version", "cat", "status", "date", "drive", "note", "order"];
+function readAgg(txt) {
+  let j; try { j = JSON.parse(txt); } catch (_) { throw new Error("Il file non è leggibile: scegli il file .json di aggiornamento."); }
+  if (!j || j.tipo !== "dedalo-aggiornamento" || j.v !== 1) throw new Error("Questo non è un file di aggiornamento di Dedalo.");
+  const STATI = ["bozza", "definitivo", "firmato", "superato"];
+  const dd = (Array.isArray(j.docs) ? j.docs : []).map(x => {
+    if (!x || !/^[a-z0-9-]{3,80}$/.test(x.id || "") || typeof x.title !== "string" || !x.title.trim() || !CATMAP[x.cat] || !STATI.includes(x.status) || (x.drive && !safeHttps(x.drive))) throw new Error("Una scheda del file non è valida: " + String((x && (x.title || x.id)) || "senza titolo") + ".");
+    const d = {}; AGG_DOC.forEach(k => { if (x[k] != null) d[k] = x[k]; });
+    return { id: x.id, d, file: typeof x.file === "string" ? x.file : "", supera: Array.isArray(x.supera) ? x.supera.filter(t => typeof t === "string" && t.length > 4) : [] };
+  });
+  const ev = (Array.isArray(j.eventi) ? j.eventi : []).filter(e => Array.isArray(e) && /^\d{4}-\d{2}(-\d{2})?$/.test(e[0]) && (LT[e[1]] || e[1] === "K") && typeof e[2] === "string").map(e => [e[0], e[1], e[2], typeof e[3] === "string" ? e[3] : ""]);
+  if (!dd.length && !ev.length) throw new Error("Il file non contiene novità.");
+  return { data: /^\d{4}-\d{2}-\d{2}$/.test(j.data) ? j.data : today(), docs: dd, eventi: ev };
+}
+function aggOld(a) {
+  const ids = a.docs.map(x => x.id), pre = a.docs.flatMap(x => x.supera).map(lower);
+  return docs.filter(d => !ids.includes(d.id) && d.status !== "superato" && pre.some(p => lower(d.title).startsWith(p)));
+}
+$("#impBtn").onclick = () => { $("#impFile").value = ""; $("#impFile").click(); };
+$("#impFile").onchange = async () => {
+  const sel = [...$("#impFile").files], f = sel.find(x => /\.json$/i.test(x.name)); if (!sel.length || !canEdit) return;
+  if (!f) { note("Tra i file scelti manca quello di aggiornamento (.json)."); return; }
+  let a; try { if (f.size > 500000) throw new Error("Il file è troppo grande."); a = readAgg(await f.text()); } catch (e) { note(e.message); return; }
+  const old = aggOld(a);
+  // i PDF scelti insieme al .json vengono caricati nell'app, così li aprono tutti i soci (il link Drive può essere privato)
+  const pdf = x => STORAGE_ENABLED && x.file ? sel.find(s => s.name === x.file && s.size <= MAX_FILE) : null;
+  const righe = a.docs.map(x => (docs.some(d => d.id === x.id) ? "• Aggiorna: " : "• Nuovo: ") + x.d.title + (x.file ? (pdf(x) ? " · con il file" : " · solo link, file non scelto") : "")).concat(old.map(d => "• Superato: " + d.title + (d.version ? " (" + d.version + ")" : "")));
+  if (a.eventi.length) righe.push("• Cronologia: " + a.eventi.length + (a.eventi.length === 1 ? " voce" : " voci"));
+  confirmBox("Importare l'aggiornamento del " + fmtDate(a.data) + "?", righe.join("\n"), async () => {
+    const cm = $("#confMsg"); cm.className = "msg";
+    for (const x of a.docs) {
+      const p = pdf(x); if (!p) continue;
+      cm.textContent = "Caricamento di «" + x.d.title + "»… tieni l'app aperta";
+      const st = await getStorage(), path = "archivio/" + x.id + "/" + Date.now() + "-" + p.name.replace(/[^\w.\-]+/g, "_");
+      const task = await storageMod.uploadBytesResumable(storageMod.ref(st, path), p, { contentType: p.type || "application/pdf" });
+      Object.assign(x.d, { fileUrl: await storageMod.getDownloadURL(task.ref), filePath: path, ctype: p.type || "application/pdf", fileName: p.name, size: p.size });
+    }
+    cm.textContent = "Salvataggio…";
+    const batch = F.writeBatch(db), now = new Date().toISOString();
+    a.docs.forEach(x => batch.set(F.doc(db, "docs", x.id), Object.assign({}, x.d, { updated: now, by: me.email }), { merge: true }));
+    old.forEach(d => batch.set(F.doc(db, "docs", d.id), { status: "superato", updated: now, by: me.email }, { merge: true }));
+    // Firestore non accetta liste dentro liste: ogni voce diventa un oggetto
+    if (a.eventi.length) batch.set(F.doc(db, "info", "lavori_agg"), { data: a.data, eventi: mergeEv((lavAgg && lavAgg.eventi || []).map(evArr), a.eventi).map(e => ({ d: e[0], t: e[1], h: e[2], n: e[3] || "" })), updated: now, by: me.email });
+    await batch.commit(); note("Aggiornamento importato.");
+  }, "Importa");
+};
+
 /* ---------- progetti, cronologia e avvisi ai soci ---------- */
 // I contenuti stanno in lavori.json, cifrato (il repository è pubblico).
 // La chiave è in Firestore, info/lavori_key: la leggono solo i soci autorizzati.
+// Voci di cronologia aggiunte dai file di aggiornamento (Firestore, info/lavori_agg): si sommano a quelle di lavori.json.
+let lavBase = null, lavAgg = null;
+const evArr = e => [e.d, e.t, e.h, e.n || ""];
+function mergeEv(base, add) { const k = e => e[0] + "|" + e[2], ks = add.map(k); return base.filter(e => !ks.includes(k(e))).concat(add); }
+function conAgg(b) {
+  lavBase = b; if (!b || !lavAgg) return b;
+  return Object.assign({}, b, { eventi: mergeEv(b.eventi || [], (lavAgg.eventi || []).map(evArr)) });
+}
 let lav = null, lavKey = "", lavErr = "", lavBusy = false, annuncio = null, asub = "ente";
 const LT = { L: "Fatti", I: "Mail inviate", R: "Risposte", F: "Scadenze", M: "Da inviare", X: "In ritardo" };
 let lavOn = { L: 1, I: 1, R: 1, F: 1, M: 1, X: 1 };
@@ -1267,6 +1325,7 @@ function listenLav() {
     if (k !== lavKey) { lavKey = k; lav = null; }
     if (asub !== "ente" || canEdit) loadLav(); else renderLav();
   }, () => {}));
+  unsubs.push(F.onSnapshot(F.doc(db, "info", "lavori_agg"), s => { lavAgg = s.exists() ? s.data() : null; if (lav && lavBase) lav = conAgg(lavBase); renderLav(); }, () => {}));
   unsubs.push(F.onSnapshot(F.doc(db, "info", "annuncio"), s => { annuncio = s.exists() ? s.data() : null; renderNews(); renderLav(); }, () => {}));
 }
 
@@ -1283,7 +1342,7 @@ async function decryptLav(pass) {
 async function loadLav(force) {
   if (lavBusy || (lav && !force) || !lavKey) { renderLav(); return; }
   lavBusy = true; renderLav();
-  try { lav = await decryptLav(lavKey); lavErr = ""; renderNewDocs(); }
+  try { lav = conAgg(await decryptLav(lavKey)); lavErr = ""; renderNewDocs(); }
   catch (e) { lav = null; lavErr = e && e.name === "OperationError" ? "La chiave salvata non apre il file dei contenuti." : "Contenuti non disponibili (" + ((e && e.message) || e) + ")."; }
   lavBusy = false; renderLav();
 }
@@ -1299,7 +1358,7 @@ function keyBox(box) {
   const m = el("div", "msg");
   b.onclick = async () => {
     const k = inp.value.trim(); if (!k) return; b.disabled = true; m.textContent = "Verifica…"; m.className = "msg";
-    try { lav = await decryptLav(k); await F.setDoc(F.doc(db, "info", "lavori_key"), { k, by: me.email, ts: Date.now() }); lavKey = k; lavErr = ""; renderLav(); }
+    try { lav = conAgg(await decryptLav(k)); await F.setDoc(F.doc(db, "info", "lavori_key"), { k, by: me.email, ts: Date.now() }); lavKey = k; lavErr = ""; renderLav(); }
     catch (e) { m.textContent = e && e.name === "OperationError" ? "Chiave non valida." : errMsg(e); m.className = "msg err"; b.disabled = false; }
   };
   inp.onkeydown = e => { if (e.key === "Enter") b.click(); };
