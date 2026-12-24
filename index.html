@@ -204,7 +204,9 @@ video{width:100%;border-radius:12px;background:#000;border:1px solid var(--line-
 .gate{width:100%;max-width:400px;text-align:center}
 .gate img{width:min(200px,52vw);height:auto;aspect-ratio:1;margin:0 auto 18px;display:block;filter:drop-shadow(0 14px 30px rgba(0,0,0,.5))}
 .gate h1{font-size:30px;letter-spacing:.18em}
-.gate .sub{color:var(--muted);font-size:13px;margin:4px 0 24px}
+.gate .motto{font:italic 400 17px/1.4 Lora,Georgia,serif;color:var(--bronze);margin:0 0 22px;text-wrap:balance}
+.cita{margin-bottom:16px}.cita p{margin:0;color:var(--muted);font-size:14px}.cita .la{font:italic 400 20px/1.35 Lora,Georgia,serif;color:var(--bronze);margin:6px 0 2px}.cita .l2{font-size:16px;color:inherit;margin-top:14px}
+.gate .sub{display:block;color:var(--muted);font-size:13px;margin:4px 0 14px}
 .gate .card{text-align:left}
 .install{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--sb));z-index:60;background:var(--bg);border:1px solid var(--bronze);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:flex-start;font-size:14px}
 .install img{width:44px;height:44px;border-radius:10px;flex:none}
@@ -328,6 +330,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
     <img src="moneta.webp" alt="" width="480" height="480">
     <h1>DEDALO</h1>
     <div class="sub">Esplorazione e Ricerca Storica APS ETS<br>Archivio riservato ai soci</div>
+    <p class="motto" lang="la">Daedalus nos ad nova cognoscenda ducat!</p>
     <div class="card" id="gateBox"><div class="msg">Avvio…</div></div>
   </div>
 </section>
@@ -417,6 +420,11 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 30px;color:var(--faint);fon
     <div class="sub" id="a-bandi"><div id="bandiBox"></div></div>
     <div class="sub" id="a-cron"><div id="cronBox"></div></div>
     <div class="sub on" id="a-ente">
+    <div class="card cita">
+      <div class="eyebrow">Il nostro motto</div>
+      <p class="la" lang="la">Daedalus nos ad nova cognoscenda ducat!</p><p>Che Dedalo ci conduca a nuove conoscenze!</p>
+      <p class="la l2" lang="la">«Ignotas animum dimittit in artes»</p><p>Volge l'animo ad arti sconosciute.<br><small>Ovidio, Metamorfosi, VIII, 188</small></p>
+    </div>
     <div class="grid g2">
       <div class="card"><h2 style="font-size:17px;margin-bottom:12px">Dati dell'ente</h2><dl class="kv" id="kv"></dl></div>
       <div class="card">
